@@ -19,3 +19,5 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 1a6378140eaaa524483f506996e8ea6c, type: 3}
   - type: 2
     icon: {fileID: 21300000, guid: 7c33255b80e715444b8f5bca2ead39a2, type: 3}
+  - type: 3
+    icon: {fileID: 21300000, guid: 5bd246bb172fe7340b5332c18336da94, type: 3}

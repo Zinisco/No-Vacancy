@@ -328,14 +328,23 @@ public static class LevelValidator
 
                 case GuestAdjacencyPreferenceType.HatesLoudNeighbor:
                     if (noiseAdjacent &&
-                        (otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.Parties)))
+                        (otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.Parties) ||
+                         otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.HasPets)))
+                    {
                         return false;
+                    }
                     break;
 
                 case GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor:
                     if (adjacent &&
                         otherGuest.guestName == pref.targetGuestName)
                         foundNamedNeighbor = true;
+                    break;
+                case GuestAdjacencyPreferenceType.AllergicToPets:
+                    if (adjacent &&
+                        otherGuest.behaviorTraits.Contains(
+                            GuestBehaviorTrait.HasPets))
+                        return false;
                     break;
             }
         }
@@ -378,4 +387,115 @@ public static class LevelValidator
 
         return topFloor;
     }
+
+
+    public static bool HasMeaningfulRequiredInteractions(
+        List<GeneratedRoomData> slots,
+        List<GeneratedGuestData> guests,
+        List<GuestInteractionType> requiredInteractions)
+    {
+        if (requiredInteractions == null ||
+            requiredInteractions.Count == 0)
+            return true;
+
+        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
+        int topFloor = GetTopFloorIndex(rooms);
+
+        foreach (GuestInteractionType interaction in requiredInteractions)
+        {
+            GuestBehaviorTrait behavior;
+            GuestAdjacencyPreferenceType preference;
+            bool usesNoiseAdjacency;
+
+            switch (interaction)
+            {
+                case GuestInteractionType.PartyNoise:
+                    behavior = GuestBehaviorTrait.Parties;
+                    preference =
+                        GuestAdjacencyPreferenceType.HatesLoudNeighbor;
+                    usesNoiseAdjacency = true;
+                    break;
+
+                case GuestInteractionType.Smoking:
+                    behavior = GuestBehaviorTrait.Smokes;
+                    preference =
+                        GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
+                    usesNoiseAdjacency = false;
+                    break;
+
+                case GuestInteractionType.Pets:
+                    behavior = GuestBehaviorTrait.HasPets;
+                    preference =
+                        GuestAdjacencyPreferenceType.AllergicToPets;
+                    usesNoiseAdjacency = false;
+                    break;
+
+                default:
+                    return false;
+            }
+
+            bool meaningful = false;
+
+            for (int a = 0; a < guests.Count && !meaningful; a++)
+            {
+                if (!guests[a].behaviorTraits.Contains(behavior))
+                    continue;
+
+                for (int b = 0; b < guests.Count && !meaningful; b++)
+                {
+                    if (a == b)
+                        continue;
+
+                    bool hasPreference = false;
+
+                    foreach (GuestAdjacencyPreference pref
+                             in guests[b].adjacencyPreferences)
+                    {
+                        if (pref.type == preference)
+                        {
+                            hasPreference = true;
+                            break;
+                        }
+                    }
+
+                    if (!hasPreference)
+                        continue;
+
+                    foreach (GeneratedRoomData roomA in rooms)
+                    {
+                        if (!RoomMatchesGuest(
+                            roomA, guests[a], topFloor))
+                            continue;
+
+                        foreach (GeneratedRoomData roomB in rooms)
+                        {
+                            if (roomA == roomB ||
+                                !RoomMatchesGuest(
+                                    roomB, guests[b], topFloor))
+                                continue;
+
+                            bool adjacent = usesNoiseAdjacency
+                                ? AreRoomsNoiseAdjacent(roomA, roomB)
+                                : AreRoomsAdjacent(roomA, roomB);
+
+                            if (adjacent)
+                            {
+                                meaningful = true;
+                                break;
+                            }
+                        }
+
+                        if (meaningful)
+                            break;
+                    }
+                }
+            }
+
+            if (!meaningful)
+                return false;
+        }
+
+        return true;
+    }
+
 }

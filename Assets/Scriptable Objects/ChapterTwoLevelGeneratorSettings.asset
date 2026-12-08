@@ -18,12 +18,13 @@ MonoBehaviour:
     allowFloorPreferences: 1
     allowAdjacencyRules: 0
     allowBehaviorTraits: 0
-    allowRequirements: 0
+    allowRequirements: 1
     allowedTraits: 00000000010000000300000002000000090000000a00000005000000
     allowedBehaviors: 
     allowedRequirements: 0000000001000000
   targetComplexity: 1
   guestCount: 6
+  requiredGuestInteractions: 
   closedRoomRules:
   - floorIndex: 0
     closedRoomCount: 0
@@ -40,23 +41,63 @@ MonoBehaviour:
   maxPreferencesPerGuest: 4
   possibleGuestNames:
   - Alex
-  - Jordan
-  - Taylor
-  - Sam
-  - Morgan
-  - Chris
-  - Jamie
-  - Riley
-  - Casey
   - Avery
-  - Logan
-  - Elliot
-  - Dakota
-  - Quinn
-  - Charlie
-  - Emerson
   - Blake
-  - Rowan
-  - Hayden
-  - Skyler
-  - Kerri
+  - Casey
+  - Chris
+  - Drew
+  - Evan
+  - Finn
+  - Gabe
+  - Jack
+  - Jake
+  - Jade
+  - Joel
+  - John
+  - Jude
+  - Kai
+  - Kyle
+  - Lane
+  - Levi
+  - Liam
+  - Luca
+  - Luke
+  - Milo
+  - Nate
+  - Noah
+  - Owen
+  - Reed
+  - Rhett
+  - Ryan
+  - Sean
+  - Theo
+  - Troy
+  - Wade
+  - Zane
+  - Ava
+  - Chloe
+  - Ella
+  - Emma
+  - Eva
+  - Gia
+  - Ivy
+  - Jade
+  - June
+  - Kate
+  - Lana
+  - Lena
+  - Lila
+  - Lily
+  - Luna
+  - Maya
+  - Mia
+  - Nina
+  - Nora
+  - Nova
+  - Rhea
+  - Ruby
+  - Sara
+  - Skye
+  - Tara
+  - Vera
+  - Zara

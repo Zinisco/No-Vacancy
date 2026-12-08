@@ -17,6 +17,9 @@ public class LevelGeneratorSettings : ScriptableObject
     [Header("Guests")]
     public int guestCount = 3;
 
+    [Header("Required Guest Interactions")]
+    public List<GuestInteractionType> requiredGuestInteractions = new();
+
     [Header("Room Availability")]
     public List<ClosedRoomRule> closedRoomRules = new();
 

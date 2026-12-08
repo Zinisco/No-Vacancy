@@ -1,7 +1,8 @@
 public enum GuestBehaviorTrait
 {
     Parties,
-    Smokes
+    Smokes,
+    HasPets,
 }
 
 public enum GuestRequirement

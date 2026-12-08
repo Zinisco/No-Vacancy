@@ -164,8 +164,10 @@ MonoBehaviour:
   cardAnimationController: {fileID: 774645622}
   gameUIController: {fileID: 126090253}
   levelConfig: {fileID: 0}
-  testChapter: {fileID: 11400000, guid: 14042a119c65946498d06fbb48e3f665, type: 2}
+  testChapter: {fileID: 11400000, guid: 0fdbc873229f39d45bca30fba7c1e1ae, type: 2}
   skipIntroDuringTesting: 1
+  enableLevelPlaytesting: 1
+  testLevelNumber: 1
   drawAmountPerRefill: 1
   drawStaggerDelay: 0.03
 --- !u!4 &8187146
@@ -2491,7 +2493,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 50}
+  m_AnchoredPosition: {x: 0, y: 80}
   m_SizeDelta: {x: 700, y: 760}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &654970659
@@ -4172,8 +4174,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HandManager
   handContainer: {fileID: 48595272}
   previewGapExtra: 60
-  baseMaxHandSize: 10
-  cardSpacing: 110
+  baseMaxHandSize: 8
+  cardSpacing: 120
   maxFanRotation: 2
   curveHeight: 1
 --- !u!4 &977239540

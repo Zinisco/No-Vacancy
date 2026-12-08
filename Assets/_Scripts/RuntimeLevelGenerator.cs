@@ -41,6 +41,12 @@ public static class RuntimeLevelGenerator
                 if (!LevelValidator.IsInterestingPuzzle(rooms, guests))
                     continue;
 
+                if (!LevelValidator.HasMeaningfulRequiredInteractions(
+                        rooms,
+                        guests,
+                        settings.requiredGuestInteractions))
+                    continue;
+
                 return CreateLevelConfig(rooms, guests);
             }
 

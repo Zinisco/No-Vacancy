@@ -708,8 +708,11 @@ public class GuestCard : MonoBehaviour,
             if (card == null)
                 continue;
 
-            if (card.HasBehaviorTrait(GuestBehaviorTrait.Parties))
+            if (card.HasBehaviorTrait(GuestBehaviorTrait.Parties) ||
+                card.HasBehaviorTrait(GuestBehaviorTrait.HasPets))
+            {
                 return true;
+            }
         }
 
         return false;

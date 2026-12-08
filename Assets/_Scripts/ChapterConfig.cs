@@ -4,7 +4,7 @@ using UnityEngine;
 [System.Serializable]
 public class LevelDifficultyStep
 {
-    [Range(1, 10)]
+    [Range(1, 8)]
     public int startingLevel = 1;
 
     [Header("Difficulty")]
@@ -14,6 +14,9 @@ public class LevelDifficultyStep
 
     [Header("Closed Rooms By Floor")]
     public List<ClosedRoomRule> closedRoomRules = new();
+
+    [Header("Required Guest Interactions")]
+    public List<GuestInteractionType> requiredGuestInteractions = new();
 
     [Header("New Room Traits")]
     public List<RoomTrait> unlockRoomTraits = new();

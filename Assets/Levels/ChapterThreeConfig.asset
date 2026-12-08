@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96b45686408047841be7d945af9acb94, type: 3}
+  m_Name: ChapterThreeConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ChapterConfig
+  chapterName: Who's Next Door?
+  levelCount: 6
+  baseGeneratorSettings: {fileID: 11400000, guid: d7c29995e1f1b1347bf00f345e9bc37b, type: 2}
+  difficultySteps:
+  - startingLevel: 0
+    guestCount: 8
+    minPreferencesPerGuest: 2
+    maxPreferencesPerGuest: 4
+    closedRoomRules: []
+    requiredGuestInteractions: 00000000
+    unlockRoomTraits: 
+    unlockBehaviors: 00000000
+    unlockRequirements: 0000000001000000
+    unlockFloorPreferences: 0
+    unlockAdjacencyRules: 0
+    unlockBehaviorTraits: 0
+    unlockGuestRequirements: 0
+  - startingLevel: 3
+    guestCount: 9
+    minPreferencesPerGuest: 2
+    maxPreferencesPerGuest: 4
+    closedRoomRules: []
+    requiredGuestInteractions: 01000000
+    unlockRoomTraits: 
+    unlockBehaviors: 01000000
+    unlockRequirements: 0000000001000000
+    unlockFloorPreferences: 0
+    unlockAdjacencyRules: 0
+    unlockBehaviorTraits: 0
+    unlockGuestRequirements: 0
+  - startingLevel: 5
+    guestCount: 10
+    minPreferencesPerGuest: 2
+    maxPreferencesPerGuest: 4
+    closedRoomRules: []
+    requiredGuestInteractions: 02000000
+    unlockRoomTraits: 08000000
+    unlockBehaviors: 02000000
+    unlockRequirements: 0000000001000000
+    unlockFloorPreferences: 0
+    unlockAdjacencyRules: 0
+    unlockBehaviorTraits: 0
+    unlockGuestRequirements: 0

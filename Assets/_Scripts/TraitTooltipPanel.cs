@@ -147,8 +147,13 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddBehaviorRow(GuestBehaviorTrait behavior)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
-        Sprite icon = behaviorIconDatabase != null ? behaviorIconDatabase.GetIcon(behavior) : null;
-        string label = behavior.ToString();
+
+        Sprite icon = behaviorIconDatabase != null
+            ? behaviorIconDatabase.GetIcon(behavior)
+            : null;
+
+        string label = GuestBehaviorTraitUtility.GetDisplayName(behavior);
+
         row.SetData(icon, label);
     }
 
@@ -163,8 +168,13 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddAdjacencyRow(GuestAdjacencyPreference preference)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
-        Sprite icon = adjacencyIconDatabase != null ? adjacencyIconDatabase.GetIcon(preference.type) : null;
-        string label = preference.type.ToString();
+
+        Sprite icon = adjacencyIconDatabase != null
+            ? adjacencyIconDatabase.GetIcon(preference.type)
+            : null;
+
+        string label = GuestAdjacencyPreferenceUtility.GetDisplayName(preference);
+
         row.SetData(icon, label);
     }
 

@@ -56,6 +56,10 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] private bool skipIntroDuringTesting = true;
 
+    [Header("Playtesting")]
+    [SerializeField] private bool enableLevelPlaytesting = false;
+    [SerializeField] private int testLevelNumber = 1;
+
     private static int testPuzzleSeed;
     private static bool hasTestPuzzleSeed;
 
@@ -75,30 +79,40 @@ public class GameManager : MonoBehaviour
 
 
 
+
     private void Start()
     {
         LevelProgressManager manager = LevelProgressManager.Instance;
 
-        // Direct Game scene testing:
-        // Create a progression manager if one doesn't exist.
+        // Create a progression manager when testing directly
+        // from the Game scene.
         if (manager == null && testChapter != null)
         {
             GameObject managerObject =
                 new GameObject("LevelProgressManager");
 
             manager = managerObject.AddComponent<LevelProgressManager>();
-
-            manager.ConfigureForTesting(testChapter);
         }
 
-        // A progression manager exists but no puzzle has been
-        // generated yet. Start at Level 1.
+        // Only generate a test puzzle if one doesn't
+        // already exist. This prevents an infinite reload loop.
         if (manager != null && manager.CurrentLevelConfig == null)
         {
             if (testChapter != null)
             {
                 manager.ConfigureForTesting(testChapter);
-                manager.StartNewGame();
+
+                if (enableLevelPlaytesting)
+                {
+                    manager.StartTestLevel(
+                        testChapter,
+                        testLevelNumber
+                    );
+                }
+                else
+                {
+                    manager.StartNewGame();
+                }
 
                 if (skipIntroDuringTesting)
                     manager.MarkIntroDialoguePlayed();
@@ -109,6 +123,7 @@ public class GameManager : MonoBehaviour
             Debug.LogError(
                 "LevelProgressManager has no generated puzzle. " +
                 "Assign a Test Chapter or start through the main menu.");
+
             return;
         }
 
@@ -139,8 +154,6 @@ public class GameManager : MonoBehaviour
             StartGame();
         }
     }
-
-
 
     //Check that all necessary references are assigned, then initialize the rooms and start the game.
     private IEnumerator PlayChapterIntroRoutine()

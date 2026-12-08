@@ -19,7 +19,7 @@ MonoBehaviour:
     width: 1920
     height: 989
   m_ShowMode: 4
-  m_Title: Inspector
+  m_Title: Project
   m_RootView: {fileID: 2}
   m_MinSize: {x: 875, y: 300}
   m_MaxSize: {x: 10000, y: 10000}
@@ -120,7 +120,7 @@ MonoBehaviour:
   m_MinSize: {x: 300, y: 112}
   m_MaxSize: {x: 24288, y: 16192}
   vertical: 0
-  controlID: 1772
+  controlID: 25
   draggingID: 0
 --- !u!114 &6
 MonoBehaviour:
@@ -146,7 +146,7 @@ MonoBehaviour:
   m_MinSize: {x: 100, y: 112}
   m_MaxSize: {x: 8096, y: 16192}
   vertical: 1
-  controlID: 1773
+  controlID: 26
   draggingID: 0
 --- !u!114 &7
 MonoBehaviour:
@@ -227,7 +227,7 @@ MonoBehaviour:
   m_MinSize: {x: 100, y: 112}
   m_MaxSize: {x: 8096, y: 16192}
   vertical: 1
-  controlID: 1812
+  controlID: 50
   draggingID: 0
 --- !u!114 &10
 MonoBehaviour:
@@ -570,6 +570,20 @@ MonoBehaviour:
       containerId: overlay-toolbar__top
       displayed: 0
       id: Services/Environment
+      index: 8
+      contents: '{"m_Layout":4,"m_Collapsed":false,"m_Folded":false,"m_Floating":false,"m_FloatingSnapOffset":{"x":0.0,"y":0.0},"m_SnapOffsetDelta":{"x":0.0,"y":0.0},"m_FloatingSnapCorner":0,"m_Size":{"x":0.0,"y":0.0},"m_SizeOverridden":false}'
+      floating: 0
+      collapsed: 0
+      snapOffset: {x: 0, y: 0}
+      snapOffsetDelta: {x: 0, y: 0}
+      snapCorner: 0
+      layout: 4
+      size: {x: 0, y: 0}
+      sizeOverridden: 0
+    - dockPosition: 1
+      containerId: overlay-toolbar__top
+      displayed: 0
+      id: Pipeline/Server
       index: 8
       contents: '{"m_Layout":4,"m_Collapsed":false,"m_Folded":false,"m_Floating":false,"m_FloatingSnapOffset":{"x":0.0,"y":0.0},"m_SnapOffsetDelta":{"x":0.0,"y":0.0},"m_FloatingSnapCorner":0,"m_Size":{"x":0.0,"y":0.0},"m_SizeOverridden":false}'
       floating: 0
@@ -1300,9 +1314,9 @@ MonoBehaviour:
   m_AudioPlay: 0
   m_DebugDrawModesUseInteractiveLightBakingData: 0
   m_Position:
-    m_Target: {x: 545.1395, y: 127.1102, z: -1.6898826}
+    m_Target: {x: 344.97424, y: 212.57791, z: -2.1390698}
     speed: 2
-    m_Value: {x: 545.1395, y: 127.1102, z: -1.6898826}
+    m_Value: {x: 344.97424, y: 212.57791, z: -2.1390698}
   m_RenderMode: 0
   m_CameraMode:
     drawMode: 0
@@ -1352,9 +1366,9 @@ MonoBehaviour:
     speed: 2
     m_Value: {x: 0, y: 0, z: 0, w: 1}
   m_Size:
-    m_Target: 212.57118
+    m_Target: 257.49045
     speed: 2
-    m_Value: 212.57118
+    m_Value: 257.49045
   m_Ortho:
     m_Target: 1
     speed: 2
@@ -1586,13 +1600,7 @@ MonoBehaviour:
       m_LastClickedID:
         m_Data: 0
       m_ExpandedIDs:
-      - m_Data: -16404
       - m_Data: -1316
-      - m_Data: 49364
-      - m_Data: 49520
-      - m_Data: 49794
-      - m_Data: 60964
-      - m_Data: 61664
       m_RenameOverlay:
         m_UserAcceptedRename: 0
         m_Name: 
@@ -1666,8 +1674,7 @@ MonoBehaviour:
     m_ShowAllHits: 0
     m_SkipHidden: 0
     m_SearchArea: 1
-    m_Folders:
-    - Assets/Levels
+    m_Folders: []
     m_Globs: []
     m_ProductIds: 
     m_AnyWithAssetOrigin: 0
@@ -1689,16 +1696,16 @@ MonoBehaviour:
       m_Data: 0
     m_ExpandedIDs:
     - m_Data: 0
-    - m_Data: 51112
-    - m_Data: 51114
-    - m_Data: 51116
-    - m_Data: 51118
-    - m_Data: 51120
-    - m_Data: 51122
-    - m_Data: 51124
-    - m_Data: 51126
-    - m_Data: 51128
-    - m_Data: 51130
+    - m_Data: 51472
+    - m_Data: 52432
+    - m_Data: 52434
+    - m_Data: 52436
+    - m_Data: 52438
+    - m_Data: 52440
+    - m_Data: 52442
+    - m_Data: 52444
+    - m_Data: 52446
+    - m_Data: 52448
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1725,23 +1732,23 @@ MonoBehaviour:
       m_Icon: {fileID: 0}
       m_ResourceFile: 
   m_AssetTreeState:
-    scrollPos: {x: 0, y: 842}
+    scrollPos: {x: 0, y: 0}
     m_SelectedIDs:
-    - m_Data: 49166
+    - m_Data: -5810
     m_LastClickedID:
-      m_Data: 49166
+      m_Data: 0
     m_ExpandedIDs:
     - m_Data: 0
-    - m_Data: 51112
-    - m_Data: 51114
-    - m_Data: 51116
-    - m_Data: 51118
-    - m_Data: 51120
-    - m_Data: 51122
-    - m_Data: 51124
-    - m_Data: 51126
-    - m_Data: 51128
-    - m_Data: 51130
+    - m_Data: 51472
+    - m_Data: 52432
+    - m_Data: 52434
+    - m_Data: 52436
+    - m_Data: 52438
+    - m_Data: 52440
+    - m_Data: 52442
+    - m_Data: 52444
+    - m_Data: 52446
+    - m_Data: 52448
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1769,8 +1776,8 @@ MonoBehaviour:
       m_ResourceFile: 
   m_ListAreaState:
     m_SelectedInstanceIDs:
-    - m_Data: 49166
-    m_LastClickedInstanceID: 49166
+    - m_Data: -5810
+    m_LastClickedInstanceID: -5810
     m_HadKeyboardFocusLastEvent: 0
     m_ExpandedInstanceIDs: []
     m_RenameOverlay:

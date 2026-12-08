@@ -1,0 +1,99 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5457390071fbad44fa435564b3e59a56, type: 3}
+  m_Name: ChapterFourLevelGeneratorSettings
+  m_EditorClassIdentifier: Assembly-CSharp::LevelGeneratorSettings
+  outputFolder: Assets/Levels
+  levelNamePrefix: GeneratedLevel
+  ruleset:
+    allowFloorPreferences: 1
+    allowAdjacencyRules: 1
+    allowBehaviorTraits: 1
+    allowRequirements: 1
+    allowedTraits: 000000000100000002000000030000000400000005000000070000000a00000009000000
+    allowedBehaviors: 
+    allowedRequirements: 0000000001000000
+  targetComplexity: 3
+  guestCount: 12
+  requiredGuestInteractions: 
+  closedRoomRules: []
+  elevatorStatus: 0
+  floorCount: 3
+  roomsPerFloor: 6
+  topFloorFirst: 0
+  elevatorColumnIndex: 3
+  minTraitsPerRoom: 2
+  maxTraitsPerRoom: 4
+  minPreferencesPerGuest: 2
+  maxPreferencesPerGuest: 4
+  possibleGuestNames:
+  - Alex
+  - Avery
+  - Blake
+  - Casey
+  - Chris
+  - Drew
+  - Evan
+  - Finn
+  - Gabe
+  - Jack
+  - Jake
+  - Jade
+  - Joel
+  - John
+  - Jude
+  - Kai
+  - Kyle
+  - Lane
+  - Levi
+  - Liam
+  - Luca
+  - Luke
+  - Milo
+  - Nate
+  - Noah
+  - Owen
+  - Reed
+  - Rhett
+  - Ryan
+  - Sean
+  - Theo
+  - Troy
+  - Wade
+  - Zane
+  - Ava
+  - Chloe
+  - Ella
+  - Emma
+  - Eva
+  - Gia
+  - Ivy
+  - Jade
+  - June
+  - Kate
+  - Lana
+  - Lena
+  - Lila
+  - Lily
+  - Luna
+  - Maya
+  - Mia
+  - Nina
+  - Nora
+  - Nova
+  - Rhea
+  - Ruby
+  - Sara
+  - Skye
+  - Tara
+  - Vera
+  - Zara

@@ -249,6 +249,15 @@ public class LevelProgressManager : MonoBehaviour
 
             settings.closedRoomRules = new List<ClosedRoomRule>();
 
+            settings.requiredGuestInteractions = new List<GuestInteractionType>();
+
+            if (activeStep.requiredGuestInteractions != null)
+            {
+                settings.requiredGuestInteractions.AddRange(
+                    activeStep.requiredGuestInteractions
+                );
+            }
+
             if (activeStep.closedRoomRules != null)
             {
                 foreach (ClosedRoomRule rule in activeStep.closedRoomRules)
@@ -442,6 +451,28 @@ public class LevelProgressManager : MonoBehaviour
         }
     }
 
+    public void StartTestLevel(ChapterConfig chapter, int levelNumber)
+    {
+        if (chapter == null)
+        {
+            Debug.LogError("No test chapter assigned.");
+            return;
+        }
+
+        ConfigureForTesting(chapter);
+
+        currentChapterIndex = 0;
+        currentLevelIndex = Mathf.Clamp(
+            levelNumber - 1,
+            0,
+            chapter.levelCount - 1
+        );
+
+        ShouldPlayIntroDialogue = false;
+        currentPuzzleSeed = CreateNewSeed();
+
+        LoadGeneratedLevel();
+    }
 
     private void ApplyUnlocks(
         LevelRuleset rules,

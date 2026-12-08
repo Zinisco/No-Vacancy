@@ -278,6 +278,11 @@ public static class LevelGenerator
             guests.Add(guest);
         }
 
+        if (!ApplyRequiredGuestInteractions(settings, guests))
+            return new List<GeneratedGuestData>();
+
+        RemoveConflictingGuestPreferences(guests);
+
         return guests;
     }
 
@@ -388,14 +393,6 @@ public static class LevelGenerator
 
         if (ruleset.allowAdjacencyRules)
         {
-            if (Random.value < 0.25f)
-            {
-                guest.adjacencyPreferences.Add(new GuestAdjacencyPreference
-                {
-                    type = GuestAdjacencyPreferenceType.HatesLoudNeighbor
-                });
-            }
-
             if (existingGuests.Count > 0 && Random.value < 0.2f)
             {
                 GeneratedGuestData target = existingGuests[Random.Range(0, existingGuests.Count)];
@@ -472,6 +469,127 @@ public static class LevelGenerator
                 return true;
         }
     }
+
+
+    private static bool ApplyRequiredGuestInteractions(
+        LevelGeneratorSettings settings,
+        List<GeneratedGuestData> guests)
+    {
+        if (settings.requiredGuestInteractions == null ||
+            settings.requiredGuestInteractions.Count == 0)
+            return true;
+
+        List<GuestInteractionType> interactions =
+            new(settings.requiredGuestInteractions);
+
+        // Prevent duplicate interaction requirements.
+        for (int i = interactions.Count - 1; i >= 0; i--)
+        {
+            if (interactions.IndexOf(interactions[i]) != i)
+                interactions.RemoveAt(i);
+        }
+
+        // Each interaction uses two distinct guests.
+        if (guests.Count < interactions.Count * 2)
+            return false;
+
+        List<int> guestIndices = new();
+
+        for (int i = 0; i < guests.Count; i++)
+            guestIndices.Add(i);
+
+        Shuffle(guestIndices);
+
+        for (int i = 0; i < interactions.Count; i++)
+        {
+            GeneratedGuestData behaviorGuest =
+                guests[guestIndices[i * 2]];
+
+            GeneratedGuestData sensitiveGuest =
+                guests[guestIndices[i * 2 + 1]];
+
+            GuestBehaviorTrait behavior;
+            GuestAdjacencyPreferenceType preference;
+
+            switch (interactions[i])
+            {
+                case GuestInteractionType.PartyNoise:
+                    behavior = GuestBehaviorTrait.Parties;
+                    preference =
+                        GuestAdjacencyPreferenceType.HatesLoudNeighbor;
+                    break;
+
+                case GuestInteractionType.Smoking:
+                    behavior = GuestBehaviorTrait.Smokes;
+                    preference =
+                        GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
+                    break;
+
+                case GuestInteractionType.Pets:
+                    behavior = GuestBehaviorTrait.HasPets;
+                    preference =
+                        GuestAdjacencyPreferenceType.AllergicToPets;
+                    break;
+
+                default:
+                    return false;
+            }
+
+            // Keep one behavior per guest.
+            behaviorGuest.behaviorTraits.Clear();
+            behaviorGuest.behaviorTraits.Add(behavior);
+
+            // Prevent guests from disliking their own behavior.
+            behaviorGuest.adjacencyPreferences.RemoveAll(
+                pref => pref.type == preference
+            );
+
+            // Avoid conflicting or redundant adjacency rules.
+            sensitiveGuest.adjacencyPreferences.Clear();
+
+            sensitiveGuest.adjacencyPreferences.Add(
+                new GuestAdjacencyPreference
+                {
+                    type = preference
+                }
+            );
+        }
+
+        return true;
+    }
+
+    private static void RemoveConflictingGuestPreferences(
+    List<GeneratedGuestData> guests)
+    {
+        foreach (GeneratedGuestData guest in guests)
+        {
+            if (guest.behaviorTraits.Contains(GuestBehaviorTrait.Parties) ||
+    guest.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
+            {
+                guest.adjacencyPreferences.RemoveAll(
+                    pref => pref.type ==
+                        GuestAdjacencyPreferenceType.HatesLoudNeighbor
+                );
+            }
+
+            if (guest.behaviorTraits.Contains(GuestBehaviorTrait.Smokes))
+            {
+                guest.adjacencyPreferences.RemoveAll(
+                    pref => pref.type ==
+                        GuestAdjacencyPreferenceType.HatesSmokingNeighbor
+                );
+            }
+
+            if (guest.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
+            {
+                guest.adjacencyPreferences.RemoveAll(
+                    pref => pref.type ==
+                        GuestAdjacencyPreferenceType.AllergicToPets
+                );
+            }
+        }
+    }
+
 
     private static void Shuffle<T>(List<T> list)
     {
