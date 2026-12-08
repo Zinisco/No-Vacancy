@@ -2,12 +2,15 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 
 public class PuzzleGenerationTests
 {
@@ -268,6 +271,248 @@ public class PuzzleGenerationTests
         Assert.That(Get(manager, "currentPuzzleSeed"), Is.EqualTo(654));
         Assert.That(Array.ConvertAll(keys, key => PlayerPrefs.GetInt(key, int.MinValue)), Is.EqualTo(before));
         yield return null;
+    }
+
+    [TestCase(0, 1, 1, 1, false)] // smoking, horizontal
+    [TestCase(0, 1, 2, 0, true)] // smoking, vertical
+    [TestCase(1, 0, 1, 1, false)] // party, horizontal
+    [TestCase(1, 0, 2, 0, false)] // party, vertical
+    [TestCase(1, 0, 2, 1, true)] // party, diagonal
+    [TestCase(1, 2, 2, 0, false)] // pet noise, vertical
+    [TestCase(1, 2, 2, 1, true)] // pet noise, diagonal
+    [TestCase(3, 2, 1, 1, false)] // pet allergy, horizontal
+    [TestCase(3, 2, 2, 0, true)] // pet allergy, vertical
+    [TestCase(3, 2, 2, 1, true)] // pet allergy, diagonal
+    [TestCase(2, 0, 1, 1, true)] // named neighbor, horizontal
+    [TestCase(2, 0, 2, 0, false)] // named neighbor, vertical
+    public void GameplayAndSolverAgreeOnNeighborRules(int preference, int behavior, int floor, int column, bool expected)
+    {
+        Component board = NewBoard();
+        string roomA = "{\"floorIndex\":1,\"columnIndex\":0,\"traits\":[0]}";
+        string roomB = $"{{\"floorIndex\":{floor},\"columnIndex\":{column},\"traits\":[1]}}";
+        Component a = AddRoom(board, roomA);
+        Component b = AddRoom(board, roomB);
+        string prefs = $"{{\"preferredTraits\":[0],\"adjacencyPreferences\":[{{\"type\":{preference},\"targetGuestName\":\"Casey\"}}]}}";
+        string neighbor = $"{{\"guestName\":\"Casey\",\"preferredTraits\":[1],\"behaviorTraits\":[{behavior}]}}";
+        Component card = AddCard(board, a, "Alex", prefs);
+        AddCard(board, b, "Casey", neighbor);
+        IList rooms = ListOf("GeneratedRoomData");
+        rooms.Add(Json("GeneratedRoomData", roomA));
+        rooms.Add(Json("GeneratedRoomData", roomB));
+        IList guests = ListOf("GeneratedGuestData");
+        guests.Add(Json("GeneratedGuestData", prefs));
+        guests.Add(Json("GeneratedGuestData", neighbor));
+        Assert.That(card.GetType().GetMethod("IsPerfectMatch").Invoke(card, new object[] { a }), Is.EqualTo(expected));
+        Assert.That(HasSolution(rooms, guests), Is.EqualTo(expected));
+    }
+
+    [TestCase(4, 2, 2, false)]
+    [TestCase(4, 2, 0, true)]
+    [TestCase(1, 0, 9, false)]
+    [TestCase(2, 1, 5, false)]
+    [TestCase(1, 1, 0, false)]
+    public void GameplayAndSolverAgreeOnFloorAndRoomRequirements(int floor, int preference, int trait, bool expected)
+    {
+        Component board = NewBoard();
+        string traits = trait == 5 || trait == 9 ? $"0,{trait}" : trait.ToString();
+        string roomData = $"{{\"floorIndex\":{floor},\"columnIndex\":0,\"traits\":[{traits}]}}";
+        string guestData = $"{{\"preferredFloorPreferences\":[{preference}],\"requirements\":[0,1],\"preferredTraits\":[0]}}";
+        Component room = AddRoom(board, roomData);
+        Component card = AddCard(board, room, "Alex", guestData);
+        IList rooms = ListOf("GeneratedRoomData");
+        rooms.Add(Json("GeneratedRoomData", roomData));
+        IList guests = ListOf("GeneratedGuestData");
+        guests.Add(Json("GeneratedGuestData", guestData));
+        Assert.That(card.GetType().GetMethod("IsPerfectMatch").Invoke(card, new object[] { room }), Is.EqualTo(expected));
+        Assert.That(HasSolution(rooms, guests), Is.EqualTo(expected));
+    }
+
+    private Component NewBoard()
+    {
+        var host = Track(new GameObject("Board fixture"));
+        host.SetActive(false);
+        return host.AddComponent(GameType("GameManager"));
+    }
+
+    private Component AddRoom(Component board, string json)
+    {
+        GameObject host = Track(new GameObject("Room fixture", typeof(RectTransform)));
+        Component room = host.AddComponent(GameType("RoomSlot"));
+        room.GetType().GetMethod("Initialize").Invoke(room, new[] { board, Json("LevelRoomEntry", json) });
+        ((IList)Get(board, "roomSlots")).Add(room);
+        return room;
+    }
+
+    private Component AddCard(Component board, Component room, string name, string json)
+    {
+        GameObject host = Track(new GameObject("Card fixture", typeof(RectTransform)));
+        Component card = host.AddComponent(GameType("GuestCard"));
+        card.GetType().GetMethod("Initialize").Invoke(card, new object[] { name, name, board });
+        object guest = Json("GeneratedGuestData", json);
+        foreach (string field in new[] { "preferredTraits", "preferredFloorPreferences", "requirements", "behaviorTraits", "adjacencyPreferences" })
+            Set(card, field, Get(guest, field));
+        room.GetType().GetMethod("SetCard").Invoke(room, new object[] { card });
+        return card;
+    }
+
+    [UnityTest]
+    public IEnumerator CardOperationsPreserveStateAndCampaignProgress()
+    {
+        var savedRandom = UnityEngine.Random.state;
+        UnityEngine.Random.InitState(101);
+        string[] saveKeys = new[] { "CurrentStoryLevel", "CurrentPuzzleSeed", "HighestUnlockedLevel" }
+            .Concat(Enumerable.Range(0, 24).Select(i => "LevelStars_" + i)).ToArray();
+        int[] Campaign() => saveKeys.Select(key => PlayerPrefs.GetInt(key, int.MinValue)).ToArray();
+        int[] campaignBefore = Campaign();
+
+        yield return SceneManager.LoadSceneAsync("GameScene");
+        Component board = null;
+        yield return WaitFor(() =>
+        {
+            board = (Component)UnityEngine.Object.FindFirstObjectByType(GameType("GameManager"));
+            return board != null && HandCards(board).Length > 0 && !(bool)Get(board, "isBusy");
+        }, "GameScene initial draw");
+
+        Component progress = ActiveProgress();
+        object puzzle = progress.GetType().GetProperty("CurrentLevelConfig").GetValue(progress);
+        int guestCount = ((IList)Get(puzzle, "guests")).Count;
+        int seed = (int)Get(progress, "currentPuzzleSeed");
+        object hand = Get(board, "handManager");
+        int capacity = (int)hand.GetType().GetProperty("CurrentMaxHandSize").GetValue(hand);
+        Assert.That(guestCount, Is.GreaterThan(capacity));
+
+        Component[] rooms = ((IList)Get(board, "roomSlots")).Cast<Component>().ToArray();
+        bool Accepts(Component room) => (bool)room.GetType().GetProperty("CanAcceptGuest").GetValue(room);
+        Component Occupant(Component room) => (Component)room.GetType().GetProperty("CurrentCard").GetValue(room);
+        bool Busy() => (bool)Get(board, "isBusy");
+        Component OpenRoom() => rooms.First(room => Accepts(room) && Occupant(room) == null);
+        Component first = HandCards(board)[0];
+        Component firstRoom = OpenRoom();
+
+        // A cancelled drag restores all of the card's input and hierarchy state.
+        Transform originalParent = first.transform.parent;
+        Vector3 originalPosition = first.transform.localPosition;
+        bool originalRaycasts = first.GetComponent<CanvasGroup>().blocksRaycasts;
+        var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+        Call(first, "OnBeginDrag", pointer);
+        Assert.That(first.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+        pointer.position = new Vector2(-10000, -10000);
+        Call(first, "OnDrag", pointer);
+        Call(first, "OnCancel", new BaseEventData(EventSystem.current));
+        Assert.That(first.transform.parent, Is.SameAs(originalParent));
+        Assert.That(first.transform.localPosition, Is.EqualTo(originalPosition));
+        Assert.That(first.GetComponent<CanvasGroup>().blocksRaycasts, Is.EqualTo(originalRaycasts));
+
+        // An elevator is a rejected drop target and the existing return animation still completes.
+        Call(first, "OnBeginDrag", pointer);
+        Call(first, "OnDrag", pointer);
+        pointer.pointerCurrentRaycast = new RaycastResult { gameObject = rooms.First(room => !Accepts(room)).gameObject };
+        Call(first, "OnEndDrag", pointer);
+        yield return WaitFor(() => !Busy(), "Rejected drop return");
+        Assert.That(first.transform.parent, Is.SameAs(originalParent));
+        Assert.That(first.GetComponent<CanvasGroup>().blocksRaycasts, Is.EqualTo(originalRaycasts));
+        Assert.That(HandCards(board), Does.Contain(first));
+
+        Call(board, "OnGuestCardLeftClicked", first);
+        Call(board, "OnRoomLeftClicked", firstRoom);
+        Component second = HandCards(board)[0];
+        Assert.That(Busy(), Is.True);
+        Call(second, "OnBeginDrag", pointer);
+        Assert.That(Get(board, "draggingCard"), Is.Null);
+        Call(board, "OnGuestCardRightClicked", first);
+        yield return WaitFor(() => !Busy(), "Click placement and refill");
+        Assert.That(Occupant(firstRoom), Is.SameAs(first));
+        Assert.That(HandCards(board).Length, Is.EqualTo(capacity));
+
+        Component secondRoom = OpenRoom();
+        Call(second, "OnBeginDrag", pointer);
+        Call(second, "OnDrag", pointer);
+        pointer.pointerCurrentRaycast = new RaycastResult { gameObject = secondRoom.gameObject };
+        Call(second, "OnEndDrag", pointer);
+        yield return WaitFor(() => !Busy(), "Drag placement and refill");
+        Assert.That(Occupant(secondRoom), Is.SameAs(second));
+        Assert.That(HandCards(board).Length, Is.EqualTo(capacity));
+
+        Component swap = HandCards(board)[0];
+        Call(board, "OnGuestCardDropped", swap, firstRoom, false, -1);
+        yield return WaitFor(() => !Busy(), "Hand-to-room swap");
+        Assert.That(Occupant(firstRoom), Is.SameAs(swap));
+        Assert.That(HandCards(board), Does.Contain(first));
+        Assert.That(HandCards(board).Length, Is.EqualTo(capacity));
+
+        while (HandCards(board).Length > 0)
+        {
+            Component card = HandCards(board)[0];
+            Component room = OpenRoom();
+            Call(board, "OnGuestCardDropped", card, room, false, -1);
+            yield return WaitFor(() => !Busy(), "Placement and automatic refill");
+            Assert.That(Occupant(room), Is.SameAs(card));
+            Assert.That(HandCards(board).Length, Is.LessThanOrEqualTo(capacity));
+        }
+
+        Call(board, "OnGuestCardRightClicked", swap);
+        Assert.That(Busy(), Is.True);
+        Call(board, "OnGuestCardRightClicked", second);
+        Assert.That(Occupant(secondRoom), Is.SameAs(second));
+        yield return WaitFor(() => !Busy(), "Right-click return");
+        Assert.That(HandCards(board), Is.EqualTo(new[] { swap }));
+        Call(board, "OnGuestCardDropped", swap, firstRoom, false, -1);
+        yield return WaitFor(() => !Busy(), "Replace returned card");
+
+        string[] placed = rooms.Select(Occupant).Where(card => card != null)
+            .Select(card => (string)card.GetType().GetProperty("CardId").GetValue(card)).ToArray();
+        Assert.That(placed.Length, Is.EqualTo(guestCount));
+        Assert.That(placed.Distinct().Count(), Is.EqualTo(guestCount));
+        foreach (Component room in rooms.Where(room => Occupant(room) != null))
+            Assert.That(Occupant(room).GetType().GetProperty("CurrentRoom").GetValue(Occupant(room)), Is.SameAs(room));
+
+        Call(board, "OnSubmitButtonPressed");
+        Assert.That(Get(board, "levelSubmitted"), Is.True);
+        Call(board, "OnGuestCardRightClicked", swap);
+        Call(board, "OnGuestCardLeftClicked", swap);
+        Call(swap, "OnBeginDrag", pointer);
+        Call(board, "OnGuestCardDropped", swap, secondRoom, false, -1);
+        Assert.That(Occupant(firstRoom), Is.SameAs(swap));
+        Assert.That(Get(board, "draggingCard"), Is.Null);
+        Assert.That(Get(board, "selectedCard"), Is.Null);
+        Assert.That(Campaign(), Is.EqualTo(campaignBefore));
+
+        Call(board, "OnRetryButtonPressed");
+        yield return WaitFor(() => board == null, "Retry scene reload");
+        Assert.That(progress.GetType().GetProperty("CurrentLevelConfig").GetValue(progress), Is.SameAs(puzzle));
+        Assert.That(Get(progress, "currentPuzzleSeed"), Is.EqualTo(seed));
+
+        var retryBoard = (Component)UnityEngine.Object.FindFirstObjectByType(GameType("GameManager"));
+        Call(retryBoard, "OnContinueButtonPressed");
+        yield return WaitFor(() => retryBoard == null, "Playtest Continue scene reload");
+        Assert.That(progress.GetType().GetProperty("CurrentLevelConfig").GetValue(progress), Is.Not.SameAs(puzzle));
+        Assert.That(Get(progress, "currentLevelIndex"), Is.EqualTo(1));
+        Assert.That(Campaign(), Is.EqualTo(campaignBefore));
+
+        var pauseMenu = (Component)UnityEngine.Object.FindFirstObjectByType(GameType("PauseMenuController"));
+        Call(pauseMenu, "QuitToMainMenu");
+        yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu", "MainMenu load");
+        Assert.That(ActiveProgress(), Is.Not.SameAs(progress));
+        Assert.That(Get(ActiveProgress(), "isPlaytest"), Is.False);
+        Assert.That(Campaign(), Is.EqualTo(campaignBefore));
+        UnityEngine.Random.state = savedRandom;
+    }
+
+    private static object Call(object target, string method, params object[] args) =>
+        target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(target, args);
+
+    private static Component ActiveProgress() => (Component)GameType("LevelProgressManager")
+        .GetProperty("Instance", BindingFlags.Static | BindingFlags.Public).GetValue(null);
+
+    private static Component[] HandCards(Component board) =>
+        ((IEnumerable)Call(Get(board, "handManager"), "GetCards")).Cast<Component>().ToArray();
+
+    private static IEnumerator WaitFor(Func<bool> ready, string operation)
+    {
+        float deadline = Time.realtimeSinceStartup + 15;
+        while (!ready() && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        Assert.That(ready(), Is.True, operation);
     }
 
     private static bool HasSolution(IList rooms, IList guests) =>

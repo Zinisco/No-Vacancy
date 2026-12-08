@@ -39,7 +39,7 @@ public static class LevelValidator
         var candidates = new List<int>();
         for (int roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
         {
-            if (RoomMatchesGuest(rooms[roomIndex], guest, topFloor))
+            if (PuzzleRules.RoomMatchesGuest(rooms[roomIndex], guest, topFloor))
                 candidates.Add(roomIndex);
         }
 
@@ -72,13 +72,6 @@ public static class LevelValidator
         }
 
         return candidates;
-    }
-
-    private enum NeighborConflict
-    {
-        None = 0,
-        Horizontal = 1,
-        Noise = 2
     }
 
     private static int CountSolutions(
@@ -124,7 +117,7 @@ public static class LevelValidator
                     if (i == j)
                         continue;
 
-                    NeighborConflict type = GetNeighborConflict(preference.type, guests[j]);
+                    NeighborConflict type = PuzzleRules.GetNeighborConflict(preference.type, guests[j].behaviorTraits);
                     if (type == NeighborConflict.None)
                         continue;
 
@@ -182,38 +175,14 @@ public static class LevelValidator
                 if (otherRoom < 0)
                     continue;
 
-                bool adjacent = neighbor.type == NeighborConflict.Noise
-                    ? AreRoomsNoiseAdjacent(room, rooms[otherRoom])
-                    : AreRoomsAdjacent(room, rooms[otherRoom]);
-                if (adjacent)
+                GeneratedRoomData other = rooms[otherRoom];
+                if (PuzzleRules.IsConflictAdjacent(neighbor.type,
+                    room.floorIndex, room.columnIndex, other.floorIndex, other.columnIndex))
                     return true;
             }
 
             return false;
         }
-    }
-
-    private static NeighborConflict GetNeighborConflict(
-        GuestAdjacencyPreferenceType preference, GeneratedGuestData neighbor)
-    {
-        switch (preference)
-        {
-            case GuestAdjacencyPreferenceType.HatesSmokingNeighbor:
-                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.Smokes))
-                    return NeighborConflict.Horizontal;
-                break;
-            case GuestAdjacencyPreferenceType.AllergicToPets:
-                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
-                    return NeighborConflict.Horizontal;
-                break;
-            case GuestAdjacencyPreferenceType.HatesLoudNeighbor:
-                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.Parties) ||
-                    neighbor.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
-                    return NeighborConflict.Noise;
-                break;
-        }
-
-        return NeighborConflict.None;
     }
 
     private static List<GeneratedRoomData> GetRoomSlots(List<GeneratedRoomData> slots)
@@ -232,74 +201,6 @@ public static class LevelValidator
         return rooms;
     }
 
-    internal static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest, int topFloor)
-    {
-        for (int i = 0; i < guest.preferredTraits.Count; i++)
-        {
-            if (!room.traits.Contains(guest.preferredTraits[i]))
-                return false;
-        }
-
-        for (int i = 0; i < guest.preferredFloorPreferences.Count; i++)
-        {
-            if (!RoomMatchesFloorPreference(room, guest.preferredFloorPreferences[i], topFloor))
-                return false;
-        }
-
-        for (int i = 0; i < guest.requirements.Count; i++)
-        {
-            if (!RoomMatchesRequirement(room, guest.requirements[i]))
-                return false;
-        }
-
-        return true;
-    }
-
-    internal static bool RoomMatchesRequirement(GeneratedRoomData room, GuestRequirement requirement)
-    {
-        return requirement switch
-        {
-            GuestRequirement.WantsCleanRoom => !room.traits.Contains(RoomTrait.Dirty),
-            GuestRequirement.HatesElevatorNoise => !room.traits.Contains(RoomTrait.NearElevator),
-            _ => true
-        };
-    }
-
-    internal static bool BehaviorConflictsWithPreference(GuestAdjacencyPreferenceType preference, GeneratedGuestData guest)
-    {
-        return GetNeighborConflict(preference, guest) != NeighborConflict.None;
-    }
-
-    internal static bool HasNeighborConflict(
-        GuestAdjacencyPreferenceType preference, GeneratedGuestData neighbor,
-        GeneratedRoomData room, GeneratedRoomData neighborRoom)
-    {
-        return GetNeighborConflict(preference, neighbor) switch
-        {
-            NeighborConflict.Horizontal => AreRoomsAdjacent(room, neighborRoom),
-            NeighborConflict.Noise => AreRoomsNoiseAdjacent(room, neighborRoom),
-            _ => false
-        };
-    }
-
-    private static bool RoomMatchesFloorPreference(GeneratedRoomData room, FloorPreference preference, int topFloor)
-    {
-        switch (preference)
-        {
-            case FloorPreference.FirstFloor:
-                return room.floorIndex == 1;
-
-            case FloorPreference.SecondFloor:
-                return room.floorIndex == 2;
-
-            case FloorPreference.ThirdFloor:
-                return room.floorIndex == topFloor;
-
-            default:
-                return false;
-        }
-    }
-
     private static bool HasNamedNeighbor(
         int guest, string targetName, List<GeneratedRoomData> rooms,
         List<GeneratedGuestData> guests, int[] assignments)
@@ -309,33 +210,13 @@ public static class LevelValidator
 
         for (int i = 0; i < guests.Count; i++)
         {
-            if (i != guest && guests[i].guestName == targetName &&
-                AreRoomsAdjacent(rooms[assignments[guest]], rooms[assignments[i]]))
+            if (i != guest && PuzzleRules.MatchesNeighborName(targetName, guests[i].guestName) &&
+                PuzzleRules.AreAdjacent(rooms[assignments[guest]], rooms[assignments[i]]))
                 return true;
         }
 
         return false;
     }
-
-    internal static bool AreRoomsAdjacent(GeneratedRoomData a, GeneratedRoomData b)
-    {
-        if (a.floorIndex != b.floorIndex)
-            return false;
-
-        return Mathf.Abs(a.columnIndex - b.columnIndex) == 1;
-    }
-
-    private static bool AreRoomsNoiseAdjacent(GeneratedRoomData a, GeneratedRoomData b)
-    {
-        int floorDifference = Mathf.Abs(a.floorIndex - b.floorIndex);
-        int columnDifference = Mathf.Abs(a.columnIndex - b.columnIndex);
-
-        bool horizontalNeighbor = floorDifference == 0 && columnDifference == 1;
-        bool verticalNeighbor = floorDifference == 1 && columnDifference == 0;
-
-        return horizontalNeighbor || verticalNeighbor;
-    }
-
 
     internal static int GetTopFloorIndex(List<GeneratedRoomData> rooms)
     {
@@ -351,30 +232,6 @@ public static class LevelValidator
     }
 
 
-    internal static bool TryGetRequiredInteraction(
-        GuestInteractionType interaction, out GuestBehaviorTrait behavior, out GuestAdjacencyPreferenceType preference)
-    {
-        switch (interaction)
-        {
-            case GuestInteractionType.PartyNoise:
-                behavior = GuestBehaviorTrait.Parties;
-                preference = GuestAdjacencyPreferenceType.HatesLoudNeighbor;
-                return true;
-            case GuestInteractionType.Smoking:
-                behavior = GuestBehaviorTrait.Smokes;
-                preference = GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
-                return true;
-            case GuestInteractionType.Pets:
-                behavior = GuestBehaviorTrait.HasPets;
-                preference = GuestAdjacencyPreferenceType.AllergicToPets;
-                return true;
-            default:
-                behavior = default;
-                preference = default;
-                return false;
-        }
-    }
-
     public static bool HasMeaningfulRequiredInteractions(
         List<GeneratedRoomData> slots,
         List<GeneratedGuestData> guests,
@@ -389,7 +246,7 @@ public static class LevelValidator
 
         foreach (GuestInteractionType interaction in requiredInteractions)
         {
-            if (!TryGetRequiredInteraction(interaction, out var behavior, out var preference))
+            if (!PuzzleRules.TryGetRequiredInteraction(interaction, out var behavior, out var preference))
                 return false;
 
             bool meaningful = false;
@@ -421,18 +278,18 @@ public static class LevelValidator
 
                     foreach (GeneratedRoomData roomA in rooms)
                     {
-                        if (!RoomMatchesGuest(
+                        if (!PuzzleRules.RoomMatchesGuest(
                             roomA, guests[a], topFloor))
                             continue;
 
                         foreach (GeneratedRoomData roomB in rooms)
                         {
                             if (roomA == roomB ||
-                                !RoomMatchesGuest(
+                                !PuzzleRules.RoomMatchesGuest(
                                     roomB, guests[b], topFloor))
                                 continue;
 
-                            if (HasNeighborConflict(preference, guests[a], roomB, roomA))
+                            if (PuzzleRules.HasNeighborConflict(preference, guests[a], roomB, roomA))
                             {
                                 meaningful = true;
                                 break;

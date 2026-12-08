@@ -19,7 +19,8 @@ public class GuestCard : MonoBehaviour,
     IPointerClickHandler,
     IBeginDragHandler,
     IDragHandler,
-    IEndDragHandler
+    IEndDragHandler,
+    ICancelHandler
 {
     [Header("UI")]
 
@@ -162,6 +163,17 @@ public class GuestCard : MonoBehaviour,
     private Canvas rootCanvas;
     private CanvasGroup canvasGroup;
     private Transform dragOriginalParent;
+    private Vector3 dragOriginalPosition;
+    private Quaternion dragOriginalRotation;
+    private Vector3 dragOriginalScale;
+    private int dragOriginalSibling;
+    private int dragPointerId;
+    private bool dragOriginalRaycasts;
+    private bool dragOriginalSelection;
+    private bool dragOriginalHover;
+    private bool dragOriginalLerp;
+    private bool isDragging;
+    private bool hasDragOrigin;
 
     private void Awake()
     {
@@ -435,33 +447,9 @@ public class GuestCard : MonoBehaviour,
         if (room == null)
             return false;
 
-        // First, check every room trait the guest wants.
-        // If the room is missing even one, it is not perfect.
-        for (int i = 0; i < preferredTraits.Count; i++)
-        {
-            if (!room.HasTrait(preferredTraits[i]))
-                return false;
-        }
-
-        // Ask GameManager what the top floor is.
-        // If GameManager is missing, assume top floor is 1.
         int topFloor = gameManager != null ? gameManager.GetTopFloorIndex() : 1;
-
-        // Then check floor preferences.
-        for (int i = 0; i < preferredFloorPreferences.Count; i++)
-        {
-            if (!room.MatchesFloorPreference(preferredFloorPreferences[i], topFloor))
-                return false;
-        }
-
-        if (!MatchesAdjacencyPreferences(room))
-            return false;
-
-        if (!MatchesRequirements(room))
-            return false;
-
-        // If all checks passed, the guest is perfectly matched.
-        return true;
+        return PuzzleRules.RoomMatchesGuest(room.Traits, room.FloorIndex, preferredTraits,
+            preferredFloorPreferences, requirements, topFloor) && MatchesAdjacencyPreferences(room);
     }
 
     // Replaces this guest's preferred room traits.
@@ -590,93 +578,40 @@ public class GuestCard : MonoBehaviour,
         RefreshMainGuestIcons();
     }
 
-    private bool MatchesRequirements(RoomSlot room)
-    {
-        for (int i = 0; i < requirements.Count; i++)
-        {
-            switch (requirements[i])
-            {
-                case GuestRequirement.WantsCleanRoom:
-                    if (room.HasTrait(RoomTrait.Dirty))
-                        return false;
-                    break;
-
-                case GuestRequirement.HatesElevatorNoise:
-                    if (room.HasTrait(RoomTrait.NearElevator))
-                        return false;
-                    break;
-            }
-        }
-
-        return true;
-    }
-
     private bool MatchesAdjacencyPreferences(RoomSlot room)
     {
-        if (gameManager == null || room == null)
+        if (gameManager == null || adjacencyPreferences.Count == 0)
             return true;
 
-        List<RoomSlot> horizontalRooms = gameManager.GetAdjacentRooms(room);
-        List<RoomSlot> noiseRooms = gameManager.GetNoiseAdjacentRooms(room);
-
-        for (int i = 0; i < adjacencyPreferences.Count; i++)
+        List<RoomSlot> neighbors = gameManager.GetNoiseAdjacentRooms(room);
+        foreach (GuestAdjacencyPreference preference in adjacencyPreferences)
         {
-            GuestAdjacencyPreference preference = adjacencyPreferences[i];
-
-            switch (preference.type)
+            bool needsNamedNeighbor = preference.type == GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor;
+            bool foundNamedNeighbor = false;
+            foreach (RoomSlot neighbor in neighbors)
             {
-                case GuestAdjacencyPreferenceType.HatesSmokingNeighbor:
-                    if (HasAdjacentGuestWithBehavior(horizontalRooms, GuestBehaviorTrait.Smokes))
-                        return false;
-                    break;
+                GuestCard card = neighbor.CurrentCard;
+                if (card == null)
+                    continue;
 
-                case GuestAdjacencyPreferenceType.HatesLoudNeighbor:
-                    if (HasAdjacentLoudGuest(noiseRooms))
-                        return false;
-                    break;
-
-                case GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor:
-                    if (!HasAdjacentGuestNamed(horizontalRooms, preference.targetGuestName))
-                        return false;
-                    break;
-
-                case GuestAdjacencyPreferenceType.AllergicToPets:
-                    if (HasAdjacentGuestWithBehavior(horizontalRooms, GuestBehaviorTrait.HasPets))
-                        return false;
-                    break;
+                if (needsNamedNeighbor)
+                {
+                    if (room.IsAdjacentTo(neighbor) && PuzzleRules.MatchesNeighborName(preference.targetGuestName, card.DisplayName))
+                    {
+                        foundNamedNeighbor = true;
+                        break;
+                    }
+                }
+                else if (PuzzleRules.IsConflictAdjacent(PuzzleRules.GetNeighborConflict(preference.type, card.behaviorTraits),
+                    room.FloorIndex, room.ColumnIndex, neighbor.FloorIndex, neighbor.ColumnIndex))
+                    return false;
             }
+
+            if (needsNamedNeighbor && !foundNamedNeighbor)
+                return false;
         }
 
         return true;
-    }
-
-    private bool HasAdjacentGuestWithBehavior(List<RoomSlot> rooms, GuestBehaviorTrait trait)
-    {
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            GuestCard card = rooms[i].CurrentCard;
-
-            if (card != null && card.HasBehaviorTrait(trait))
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool HasAdjacentGuestNamed(List<RoomSlot> rooms, string guestName)
-    {
-        if (string.IsNullOrWhiteSpace(guestName))
-            return false;
-
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            GuestCard card = rooms[i].CurrentCard;
-
-            if (card != null && card.DisplayName == guestName)
-                return true;
-        }
-
-        return false;
     }
 
     public void SetBehaviorTraits(List<GuestBehaviorTrait> newTraits)
@@ -702,25 +637,6 @@ public class GuestCard : MonoBehaviour,
     public bool HasBehaviorTrait(GuestBehaviorTrait trait)
     {
         return behaviorTraits.Contains(trait);
-    }
-
-    private bool HasAdjacentLoudGuest(List<RoomSlot> rooms)
-    {
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            GuestCard card = rooms[i].CurrentCard;
-
-            if (card == null)
-                continue;
-
-            if (card.HasBehaviorTrait(GuestBehaviorTrait.Parties) ||
-                card.HasBehaviorTrait(GuestBehaviorTrait.HasPets))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // Rebuilds the floor preference icons on the guest card.
@@ -763,14 +679,26 @@ public class GuestCard : MonoBehaviour,
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (gameManager == null)
+        if (eventData == null || eventData.button != PointerEventData.InputButton.Left ||
+            gameManager == null || !gameManager.TryBeginCardDrag(this))
             return;
+
+        isDragging = true;
+        hasDragOrigin = true;
+        dragPointerId = eventData.pointerId;
+        dragOriginalParent = transform.parent;
+        dragOriginalPosition = transform.localPosition;
+        dragOriginalRotation = transform.localRotation;
+        dragOriginalScale = transform.localScale;
+        dragOriginalSibling = transform.GetSiblingIndex();
+        dragOriginalRaycasts = canvasGroup == null || canvasGroup.blocksRaycasts;
+        dragOriginalSelection = isSelected;
+        dragOriginalHover = isHovered;
+        dragOriginalLerp = handPoseLerpEnabled;
 
         isHovered = false;
         isSelected = false;
         RefreshVisualTargets(true);
-
-        dragOriginalParent = transform.parent;
 
         SetHandPoseLerpEnabled(false);
 
@@ -786,7 +714,7 @@ public class GuestCard : MonoBehaviour,
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (rootRect == null || eventData == null)
+        if (!isDragging || eventData == null || eventData.pointerId != dragPointerId || rootRect == null)
             return;
 
         rootRect.position = eventData.position;
@@ -815,8 +743,12 @@ public class GuestCard : MonoBehaviour,
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (!isDragging || eventData == null || eventData.pointerId != dragPointerId)
+            return;
+
+        isDragging = false;
         if (canvasGroup != null)
-            canvasGroup.blocksRaycasts = true;
+            canvasGroup.blocksRaycasts = dragOriginalRaycasts;
 
         RoomSlot targetRoom = null;
         bool droppedOnHand = false;
@@ -855,15 +787,62 @@ public class GuestCard : MonoBehaviour,
             }
         }
 
-        if (gameManager != null)
+        if (gameManager == null || !gameManager.ReleaseCardDrag(this))
         {
-            gameManager.OnGuestCardDropped(
-                this,
-                targetRoom,
-                droppedOnHand,
-                handDropIndex
-            );
+            RestoreDragOrigin();
+            return;
         }
+
+        if (gameManager.IsValidCardDrop(this, targetRoom, droppedOnHand))
+            hasDragOrigin = false;
+
+        gameManager.OnGuestCardDropped(this, targetRoom, droppedOnHand, handDropIndex);
+    }
+
+    public void OnCancel(BaseEventData eventData)
+    {
+        if (!isDragging)
+            return;
+
+        isDragging = false;
+        if (gameManager != null)
+            gameManager.ReleaseCardDrag(this);
+        RestoreDragOrigin();
+    }
+
+    private void OnDisable() => OnCancel(null);
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus)
+            OnCancel(null);
+    }
+
+    internal void RestoreDragOrigin()
+    {
+        if (!hasDragOrigin)
+            return;
+
+        hasDragOrigin = false;
+        if (handDropZone != null)
+            handDropZone.ClearPreview();
+
+        if (dragOriginalParent != null)
+        {
+            transform.SetParent(dragOriginalParent, false);
+            transform.SetSiblingIndex(dragOriginalSibling);
+            transform.localPosition = dragOriginalPosition;
+            transform.localRotation = dragOriginalRotation;
+            transform.localScale = dragOriginalScale;
+        }
+
+        if (canvasGroup != null)
+            canvasGroup.blocksRaycasts = dragOriginalRaycasts;
+
+        isSelected = dragOriginalSelection;
+        isHovered = dragOriginalHover;
+        SetHandPoseLerpEnabled(dragOriginalLerp);
+        RefreshVisualTargets(true);
     }
 
     public void RefreshSatisfactionEmote()

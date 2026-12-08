@@ -301,7 +301,7 @@ public static class LevelGenerator
         guest.preferredTraits = preferences;
         foreach (GeneratedRoomData room in rooms)
         {
-            if (room != sourceRoom && LevelValidator.RoomMatchesGuest(room, guest, topFloor))
+            if (room != sourceRoom && PuzzleRules.RoomMatchesGuest(room, guest, topFloor))
                 return preferences;
         }
 
@@ -309,7 +309,7 @@ public static class LevelGenerator
         var sharedOptions = new List<List<RoomTrait>>();
         foreach (GeneratedRoomData room in rooms)
         {
-            if (room == sourceRoom || !LevelValidator.RoomMatchesGuest(room, guest, topFloor))
+            if (room == sourceRoom || !PuzzleRules.RoomMatchesGuest(room, guest, topFloor))
                 continue;
 
             List<RoomTrait> shared = eligible.FindAll(room.traits.Contains);
@@ -364,7 +364,7 @@ public static class LevelGenerator
         if (ruleset.allowRequirements && ruleset.allowedRequirements != null && Random.value < 0.35f)
         {
             var compatible = ruleset.allowedRequirements.FindAll(
-                requirement => LevelValidator.RoomMatchesRequirement(sourceRoom, requirement));
+                requirement => PuzzleRules.RoomMatchesRequirement(sourceRoom.traits, requirement));
             if (compatible.Count > 0)
                 guest.requirements.Add(compatible[Random.Range(0, compatible.Count)]);
         }
@@ -375,7 +375,7 @@ public static class LevelGenerator
             for (int i = 0; i < existingGuests.Count; i++)
             {
                 if (!string.IsNullOrWhiteSpace(existingGuests[i].guestName) &&
-                    LevelValidator.AreRoomsAdjacent(sourceRoom, sourceRooms[i]))
+                    PuzzleRules.AreAdjacent(sourceRoom, sourceRooms[i]))
                     neighbors.Add(i);
             }
 
@@ -472,7 +472,7 @@ public static class LevelGenerator
             if (!assigned.Add(interaction))
                 continue;
 
-            if (!LevelValidator.TryGetRequiredInteraction(interaction, out var behavior, out var preference) ||
+            if (!PuzzleRules.TryGetRequiredInteraction(interaction, out var behavior, out var preference) ||
                 !AssignRequiredPair(behavior, preference, availableGuests, guests, sourceRooms))
                 return false;
         }
@@ -489,7 +489,7 @@ public static class LevelGenerator
             guests[actor].behaviorTraits = new List<GuestBehaviorTrait> { behavior };
             foreach (int sensitive in availableGuests)
             {
-                if (actor == sensitive || LevelValidator.BehaviorConflictsWithPreference(preference, guests[sensitive]))
+                if (actor == sensitive || PuzzleRules.GetNeighborConflict(preference, guests[sensitive].behaviorTraits) != NeighborConflict.None)
                     continue;
 
                 bool compatible = true;
@@ -497,7 +497,7 @@ public static class LevelGenerator
                 {
                     if (other == sensitive)
                         continue;
-                    if (LevelValidator.HasNeighborConflict(preference, guests[other], sourceRooms[sensitive], sourceRooms[other]))
+                    if (PuzzleRules.HasNeighborConflict(preference, guests[other], sourceRooms[sensitive], sourceRooms[other]))
                     {
                         compatible = false;
                         break;
@@ -505,7 +505,7 @@ public static class LevelGenerator
 
                     foreach (GuestAdjacencyPreference otherPreference in guests[other].adjacencyPreferences)
                     {
-                        if (other != actor && LevelValidator.HasNeighborConflict(
+                        if (other != actor && PuzzleRules.HasNeighborConflict(
                             otherPreference.type, guests[actor], sourceRooms[other], sourceRooms[actor]))
                         {
                             compatible = false;

@@ -272,49 +272,14 @@ public class RoomSlot : MonoBehaviour,
     // Right now, adjacency means:
     // - same floor
     // - column is exactly 1 space apart
-    public bool IsAdjacentTo(RoomSlot other)
-    {
-        if (other == null)
-            return false;
+    public bool IsAdjacentTo(RoomSlot other) =>
+        other != null && PuzzleRules.AreAdjacent(floorIndex, columnIndex, other.floorIndex, other.columnIndex);
 
-        if (floorIndex != other.floorIndex)
-            return false;
+    public bool MatchesFloorPreference(FloorPreference preference, int topFloor) =>
+        PuzzleRules.MatchesFloor(floorIndex, preference, topFloor);
 
-        return Mathf.Abs(columnIndex - other.columnIndex) == 1;
-    }
-
-    // Checks if this room matches a guest's floor preference.
-    public bool MatchesFloorPreference(FloorPreference preference, int topFloor)
-    {
-        switch (preference)
-        {
-            case FloorPreference.FirstFloor:
-                return floorIndex == 1;
-
-            case FloorPreference.SecondFloor:
-                return floorIndex == 2;
-
-            case FloorPreference.ThirdFloor:
-                return floorIndex == topFloor;
-
-            default:
-                return false;
-        }
-    }
-
-    public bool IsNoiseAdjacentTo(RoomSlot other)
-    {
-        if (other == null)
-            return false;
-
-        int floorDifference = Mathf.Abs(floorIndex - other.floorIndex);
-        int columnDifference = Mathf.Abs(columnIndex - other.columnIndex);
-
-        bool horizontalNeighbor = floorDifference == 0 && columnDifference == 1;
-        bool verticalNeighbor = floorDifference == 1 && columnDifference == 0;
-
-        return horizontalNeighbor || verticalNeighbor;
-    }
+    public bool IsNoiseAdjacentTo(RoomSlot other) =>
+        other != null && PuzzleRules.AreNoiseAdjacent(floorIndex, columnIndex, other.floorIndex, other.columnIndex);
 
     // Rebuilds the little icons shown on the room.
     private void RefreshTraitIcons()

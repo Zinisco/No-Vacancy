@@ -74,6 +74,9 @@ public class GameManager : MonoBehaviour
     private RoomSlot selectedRoomSlot;
     private bool isBusy;
     private bool levelSubmitted;
+    private GuestCard draggingCard;
+
+    private bool CanInteract => !isBusy && !levelSubmitted && draggingCard == null;
 
     #region Unity Lifecycle
 
@@ -188,7 +191,7 @@ public class GameManager : MonoBehaviour
     // Handle deselection when clicking outside of cards/rooms.
     private void Update()
     {
-        if (isBusy)
+        if (!CanInteract)
             return;
 
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
@@ -318,7 +321,7 @@ public class GameManager : MonoBehaviour
     // Called by UI buttons or other scripts to draw cards into the hand.
     public void DrawCards(int amount) 
     {
-        if (isBusy)
+        if (!CanInteract)
             return;
 
         StartCoroutine(DrawCardsRoutine(amount));
@@ -334,7 +337,7 @@ public class GameManager : MonoBehaviour
     // Called by GuestCard when it detects a left-click on itself.
     public void OnGuestCardLeftClicked(GuestCard card) 
     {
-        if (card == null || isBusy)
+        if (card == null || !CanInteract)
             return;
 
         if (selectedCard == null)
@@ -355,7 +358,7 @@ public class GameManager : MonoBehaviour
     // Called by GuestCard when it detects a right-click on itself.
     public void OnGuestCardRightClicked(GuestCard card) 
     {
-        if (card == null || isBusy)
+        if (card == null || !CanInteract)
             return;
 
         if (card.CurrentLocationType == CardLocationType.Room && card.CurrentRoom != null)
@@ -367,7 +370,7 @@ public class GameManager : MonoBehaviour
     // Called by RoomSlot when it detects a left-click on itself.
     public void OnRoomLeftClicked(RoomSlot room) 
     {
-        if (room == null || isBusy)
+        if (room == null || !CanInteract)
             return;
 
         if (!room.CanAcceptGuest)
@@ -402,7 +405,7 @@ public class GameManager : MonoBehaviour
     // Called by RoomSlot when it detects a right-click on itself.
     public void OnRoomRightClicked(RoomSlot room) 
     {
-        if (room == null || isBusy)
+        if (room == null || !CanInteract)
             return;
 
         if (!room.CanAcceptGuest)
@@ -560,14 +563,15 @@ public class GameManager : MonoBehaviour
             yield break;
         }
 
+        isBusy = true;
+        RefreshSubmitButtonState();
         GuestCard roomCard = room.CurrentCard;
         room.ClearCard();
         roomCard.SetSelected(false);
 
         yield return StartCoroutine(AddRoomCardBackToHand(roomCard));
 
-        RefreshAllGuestEmotes();
-        RefreshSubmitButtonState();
+        FinishInteraction();
         Log($"Returned {roomCard.DisplayName} to hand.");
     }
 
@@ -623,8 +627,8 @@ public class GameManager : MonoBehaviour
         if (firstCard.CurrentLocationType == CardLocationType.Hand &&
             secondCard.CurrentLocationType == CardLocationType.Hand)
         {
-            SelectCard(secondCard);
             isBusy = false;
+            SelectCard(secondCard);
             RefreshSubmitButtonState();
             yield break;
         }
@@ -1023,7 +1027,7 @@ public class GameManager : MonoBehaviour
 
     public void OnSubmitButtonPressed()
     {
-        if (isBusy || levelSubmitted)
+        if (!CanInteract)
             return;
 
         if (!AreAllGuestsAssigned())
@@ -1033,6 +1037,8 @@ public class GameManager : MonoBehaviour
         }
 
         levelSubmitted = true;
+        DeselectCurrentSelection();
+        RefreshSubmitButtonState();
 
         int satisfiedGuests = CountCorrectlyAssignedGuests();
         int totalGuests = levelConfig.guests.Count;
@@ -1061,8 +1067,40 @@ public class GameManager : MonoBehaviour
 
     private void RefreshSubmitButtonState()
     {
-        bool canSubmit = !isBusy && !levelSubmitted && AreAllGuestsAssigned();
+        bool canSubmit = CanInteract && levelConfig != null && AreAllGuestsAssigned();
         gameUIController?.SetSubmitButtonState(canSubmit);
+    }
+
+    internal bool TryBeginCardDrag(GuestCard card)
+    {
+        if (!CanInteract || !OwnsCard(card))
+            return false;
+
+        draggingCard = card;
+        RefreshSubmitButtonState();
+        return true;
+    }
+
+    internal bool ReleaseCardDrag(GuestCard card)
+    {
+        if (draggingCard != card)
+            return false;
+
+        draggingCard = null;
+        RefreshSubmitButtonState();
+        return true;
+    }
+
+    private bool OwnsCard(GuestCard card) =>
+        card != null && (handManager.Contains(card) ||
+            (card.CurrentRoom != null && card.CurrentRoom.CurrentCard == card));
+
+    internal bool IsValidCardDrop(GuestCard card, RoomSlot room, bool droppedOnHand)
+    {
+        if (droppedOnHand)
+            return card.CurrentLocationType == CardLocationType.Hand || handManager.HasSpace;
+
+        return room != null && room.CanAcceptGuest && room != card.CurrentRoom && roomSlots.Contains(room);
     }
 
     public void OnGuestCardDropped(
@@ -1071,7 +1109,7 @@ public class GameManager : MonoBehaviour
     bool droppedOnHand,
     int handDropIndex)
     {
-        if (card == null || isBusy || levelSubmitted)
+        if (!CanInteract || !OwnsCard(card))
             return;
 
         StartCoroutine(
@@ -1149,7 +1187,7 @@ public class GameManager : MonoBehaviour
         }
 
         // Dropped somewhere that is neither the hand nor a usable room.
-        if (targetRoom == null || !targetRoom.CanAcceptGuest)
+        if (!IsValidCardDrop(card, targetRoom, droppedOnHand))
         {
             yield return StartCoroutine(
                 ReturnDraggedCardToCurrentLocation(card)
@@ -1231,6 +1269,7 @@ public class GameManager : MonoBehaviour
         }
 
         card.SetHandPoseLerpEnabled(true);
+        card.RestoreDragOrigin();
     }
 
     private IEnumerator ReorderCardInHand(
@@ -1278,6 +1317,7 @@ public class GameManager : MonoBehaviour
     {
         levelConfig = config;
 
+        draggingCard?.OnCancel(null);
         levelSubmitted = false;
         isBusy = false;
 
