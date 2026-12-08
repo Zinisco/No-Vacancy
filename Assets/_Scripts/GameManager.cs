@@ -100,22 +100,10 @@ public class GameManager : MonoBehaviour
         {
             if (testChapter != null)
             {
-                manager.ConfigureForTesting(testChapter);
-
-                if (enableLevelPlaytesting)
-                {
-                    manager.StartTestLevel(
-                        testChapter,
-                        testLevelNumber
-                    );
-                }
-                else
-                {
-                    manager.StartNewGame();
-                }
-
-                if (skipIntroDuringTesting)
-                    manager.MarkIntroDialoguePlayed();
+                manager.StartTestLevel(
+                    testChapter,
+                    enableLevelPlaytesting ? testLevelNumber : 1,
+                    skipIntroDuringTesting);
 
                 return;
             }
@@ -513,7 +501,13 @@ public class GameManager : MonoBehaviour
 
         isBusy = true;
         RefreshSubmitButtonState();
+        yield return StartCoroutine(DrawQueuedCards(amount));
+        isBusy = false;
+        RefreshSubmitButtonState();
+    }
 
+    private IEnumerator DrawQueuedCards(int amount)
+    {
         int drawsRemaining = amount;
 
         while (drawsRemaining > 0 && handManager.HasSpace && guestQueue.Count > 0)
@@ -533,9 +527,6 @@ public class GameManager : MonoBehaviour
             if (drawsRemaining > 0)
                 yield return new WaitForSeconds(drawStaggerDelay);
         }
-
-        isBusy = false;
-        RefreshSubmitButtonState();
     }
 
     // Instantiates a GuestCard prefab and initializes it with data from the LevelGuestEntry.
@@ -775,6 +766,9 @@ public class GameManager : MonoBehaviour
         targetRoom.SetCard(card);
         card.SetInRoom(targetRoom);
         card.transform.SetAsLastSibling();
+
+        if (guestQueue.Count > 0 && handManager.HasSpace && guestCardPrefab != null)
+            yield return StartCoroutine(DrawQueuedCards(drawAmountPerRefill));
     }
 
     // Handles moving a card from one room to another empty room, including animation and updating references.
@@ -996,17 +990,6 @@ public class GameManager : MonoBehaviour
 
     #region UI Helpers
 
-    // Updates the UI element that shows how many cards are left in the deck/queue.
-    private void TryAutoRefillHand()
-    {
-        if (guestQueue.Count == 0)
-            return;
-
-        if (!handManager.HasSpace)
-            return;
-
-        DrawCards(drawAmountPerRefill);
-    }
 
     // Logs a message to the GameUIController if it exists, otherwise logs to the console.
     private void Log(string message) 

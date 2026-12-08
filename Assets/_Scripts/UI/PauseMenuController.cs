@@ -167,6 +167,7 @@ public class PauseMenuController : MonoBehaviour
     public void QuitToMainMenu()
     {
         Time.timeScale = 1f;
+        LevelProgressManager.Instance?.EndPlaytest();
         SceneManager.LoadScene("MainMenu");
     }
 
@@ -259,7 +260,7 @@ public class PauseMenuController : MonoBehaviour
 
 
 /// <summary>
-/// Optional save interface—implement this somewhere in your game and assign it in the inspector.
+/// Optional save interfaceï¿½implement this somewhere in your game and assign it in the inspector.
 /// </summary>
 public interface IGameSaver
 {

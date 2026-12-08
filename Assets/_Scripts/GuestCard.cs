@@ -639,6 +639,11 @@ public class GuestCard : MonoBehaviour,
                     if (!HasAdjacentGuestNamed(horizontalRooms, preference.targetGuestName))
                         return false;
                     break;
+
+                case GuestAdjacencyPreferenceType.AllergicToPets:
+                    if (HasAdjacentGuestWithBehavior(horizontalRooms, GuestBehaviorTrait.HasPets))
+                        return false;
+                    break;
             }
         }
 

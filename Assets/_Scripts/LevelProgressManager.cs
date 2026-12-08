@@ -21,6 +21,9 @@ public class LevelProgressManager : MonoBehaviour
     private int currentChapterIndex;
     private int currentLevelIndex;
     private int currentPuzzleSeed;
+    private bool isPlaytest;
+    private readonly Dictionary<int, int> playtestStars = new();
+    private int highestUnlockedPlaytestLevel;
 
     private void Awake()
     {
@@ -34,11 +37,15 @@ public class LevelProgressManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    // Used when pressing Play directly in the Game scene.
-    public void ConfigureForTesting(ChapterConfig chapter)
+    public void EndPlaytest()
     {
-        chapters.Clear();
-        chapters.Add(chapter);
+        if (!isPlaytest)
+            return;
+
+        // Release the singleton before MainMenu creates its campaign manager.
+        Instance = null;
+        Destroy(CurrentLevelConfig);
+        Destroy(gameObject);
     }
 
     public void StartNewGame()
@@ -98,6 +105,15 @@ public class LevelProgressManager : MonoBehaviour
     public void CompleteCurrentLevel(int starsEarned)
     {
         int flatIndex = GetCurrentFlatLevelIndex();
+
+        if (isPlaytest)
+        {
+            playtestStars.TryGetValue(flatIndex, out int bestStars);
+            playtestStars[flatIndex] = Mathf.Max(bestStars, starsEarned);
+            highestUnlockedPlaytestLevel = Mathf.Max(
+                highestUnlockedPlaytestLevel, Mathf.Min(flatIndex + 1, GetTotalLevelCount() - 1));
+            return;
+        }
 
         SaveBestStars(flatIndex, starsEarned);
         UnlockNextLevel(flatIndex);
@@ -353,6 +369,9 @@ public class LevelProgressManager : MonoBehaviour
 
     private void SaveCurrentProgress()
     {
+        if (isPlaytest)
+            return;
+
         PlayerPrefs.SetInt(
             CurrentLevelKey, GetCurrentFlatLevelIndex());
 
@@ -451,7 +470,7 @@ public class LevelProgressManager : MonoBehaviour
         }
     }
 
-    public void StartTestLevel(ChapterConfig chapter, int levelNumber)
+    public void StartTestLevel(ChapterConfig chapter, int levelNumber, bool skipIntro)
     {
         if (chapter == null)
         {
@@ -459,7 +478,10 @@ public class LevelProgressManager : MonoBehaviour
             return;
         }
 
-        ConfigureForTesting(chapter);
+        isPlaytest = true;
+        chapters.Clear();
+        chapters.Add(chapter);
+        gameplaySceneName = SceneManager.GetActiveScene().name;
 
         currentChapterIndex = 0;
         currentLevelIndex = Mathf.Clamp(
@@ -468,7 +490,7 @@ public class LevelProgressManager : MonoBehaviour
             chapter.levelCount - 1
         );
 
-        ShouldPlayIntroDialogue = false;
+        ShouldPlayIntroDialogue = !skipIntro;
         currentPuzzleSeed = CreateNewSeed();
 
         LoadGeneratedLevel();
