@@ -246,39 +246,39 @@ public static class LevelGenerator
                 actualRooms.Add(slots[i]);
         }
 
-        if (actualRooms.Count == 0)
+        var sourceRooms = actualRooms.FindAll(room =>
+            room.traits.FindAll(CanBeGuestPreference).Count >= settings.minPreferencesPerGuest);
+        if (settings.guestCount <= 0 || settings.guestCount > sourceRooms.Count)
             return guests;
 
-        Shuffle(actualRooms);
-
-        int guestsToGenerate = Mathf.Clamp(settings.guestCount, 1, actualRooms.Count);
+        Shuffle(sourceRooms);
+        int guestsToGenerate = settings.guestCount;
 
         List<string> shuffledNames = new(settings.possibleGuestNames);
         Shuffle(shuffledNames);
 
+        int topFloor = LevelValidator.GetTopFloorIndex(actualRooms);
         for (int i = 0; i < guestsToGenerate; i++)
         {
-            GeneratedRoomData sourceRoom = actualRooms[i];
+            GeneratedRoomData sourceRoom = sourceRooms[i];
 
             GeneratedGuestData guest = new GeneratedGuestData
             {
                 guestName = i < shuffledNames.Count ? shuffledNames[i] : $"Guest {i + 1}",
-                preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom),
                 preferredFloorPreferences =
                     settings.ruleset != null && settings.ruleset.allowFloorPreferences
-                        ? GenerateGuestFloorPreferences(settings, sourceRoom, actualRooms)
+                        ? GenerateGuestFloorPreferences(sourceRoom, topFloor)
                         : new List<FloorPreference>()
             };
 
             if (settings.ruleset != null)
-            {
-                ApplyRulesetExtras(settings, guest, guests);
-            }
+                ApplyRulesetExtras(settings, guest, guests, sourceRooms, i);
 
+            guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest, topFloor);
             guests.Add(guest);
         }
 
-        if (!ApplyRequiredGuestInteractions(settings, guests))
+        if (!ApplyRequiredGuestInteractions(settings, guests, sourceRooms))
             return new List<GeneratedGuestData>();
 
         RemoveConflictingGuestPreferences(guests);
@@ -286,63 +286,47 @@ public static class LevelGenerator
         return guests;
     }
 
-    private static List<RoomTrait> GenerateGuestPreferencesFromRoom(LevelGeneratorSettings settings, GeneratedRoomData room)
+    private static List<RoomTrait> GenerateGuestPreferencesFromRoom(
+        LevelGeneratorSettings settings, GeneratedRoomData sourceRoom, List<GeneratedRoomData> rooms,
+        GeneratedGuestData guest, int topFloor)
     {
-        List<RoomTrait> shuffled = new();
+        List<RoomTrait> eligible = sourceRoom.traits.FindAll(CanBeGuestPreference);
+        int maxCount = Mathf.Min(settings.maxPreferencesPerGuest, eligible.Count);
+        int count = Random.Range(settings.minPreferencesPerGuest, maxCount + 1);
+        Shuffle(eligible);
+        List<RoomTrait> preferences = eligible.GetRange(0, count);
 
-        for (int i = 0; i < room.traits.Count; i++)
+        // Keep the sampled preference count. If this combination is unique to the source
+        // room, look for another combination of the same size that creates a room choice.
+        guest.preferredTraits = preferences;
+        foreach (GeneratedRoomData room in rooms)
         {
-            RoomTrait trait = room.traits[i];
-
-            if (!CanBeGuestPreference(trait))
-                continue;
-
-            shuffled.Add(trait);
+            if (room != sourceRoom && LevelValidator.RoomMatchesGuest(room, guest, topFloor))
+                return preferences;
         }
 
-        Shuffle(shuffled);
-
-        int prefCount = Random.Range(settings.minPreferencesPerGuest, settings.maxPreferencesPerGuest + 1);
-        prefCount = Mathf.Clamp(prefCount, 1, shuffled.Count);
-
-        List<RoomTrait> prefs = new();
-
-        for (int i = 0; i < shuffled.Count; i++)
+        guest.preferredTraits = new List<RoomTrait>();
+        var sharedOptions = new List<List<RoomTrait>>();
+        foreach (GeneratedRoomData room in rooms)
         {
-            RoomTrait candidate = shuffled[i];
-
-            if (prefs.Contains(candidate))
+            if (room == sourceRoom || !LevelValidator.RoomMatchesGuest(room, guest, topFloor))
                 continue;
 
-            if (RoomTraitRules.ConflictsWithAny(candidate, prefs))
-                continue;
-
-            prefs.Add(candidate);
-
-            if (prefs.Count >= prefCount)
-                break;
+            List<RoomTrait> shared = eligible.FindAll(room.traits.Contains);
+            if (shared.Count >= count)
+                sharedOptions.Add(shared);
         }
 
-        return prefs;
+        if (sharedOptions.Count == 0)
+            return preferences;
+
+        List<RoomTrait> chosen = sharedOptions[Random.Range(0, sharedOptions.Count)];
+        return chosen.GetRange(0, count);
     }
 
-    private static List<FloorPreference> GenerateGuestFloorPreferences(
-    LevelGeneratorSettings settings,
-    GeneratedRoomData sourceRoom,
-    List<GeneratedRoomData> allRooms)
+    private static List<FloorPreference> GenerateGuestFloorPreferences(GeneratedRoomData sourceRoom, int topFloor)
     {
         List<FloorPreference> result = new();
-
-        if (sourceRoom == null || allRooms == null || allRooms.Count == 0)
-            return result;
-
-        int topFloor = 1;
-        for (int i = 0; i < allRooms.Count; i++)
-        {
-            if (allRooms[i].floorIndex > topFloor)
-                topFloor = allRooms[i].floorIndex;
-        }
-
         List<FloorPreference> possible = new();
 
         if (sourceRoom.floorIndex == 1)
@@ -351,7 +335,7 @@ public static class LevelGenerator
         if (sourceRoom.floorIndex == 2)
             possible.Add(FloorPreference.SecondFloor);
 
-        if (topFloor >= 3 && sourceRoom.floorIndex == 3)
+        if (topFloor >= 3 && sourceRoom.floorIndex == topFloor)
             possible.Add(FloorPreference.ThirdFloor);
 
         // Optional: randomly give 0 or 1 floor preferences.
@@ -365,42 +349,42 @@ public static class LevelGenerator
     }
 
     private static void ApplyRulesetExtras(
-    LevelGeneratorSettings settings,
-    GeneratedGuestData guest,
-    List<GeneratedGuestData> existingGuests)
+        LevelGeneratorSettings settings, GeneratedGuestData guest,
+        List<GeneratedGuestData> existingGuests, List<GeneratedRoomData> sourceRooms, int guestIndex)
     {
         LevelRuleset ruleset = settings.ruleset;
-        if (ruleset == null)
-            return;
+        GeneratedRoomData sourceRoom = sourceRooms[guestIndex];
 
-        if (ruleset.allowBehaviorTraits && ruleset.allowedBehaviors != null && ruleset.allowedBehaviors.Count > 0)
+        if (ruleset.allowBehaviorTraits && ruleset.allowedBehaviors != null &&
+            ruleset.allowedBehaviors.Count > 0 && Random.value < 0.35f)
         {
-            if (Random.value < 0.35f)
-            {
-                GuestBehaviorTrait behavior = ruleset.allowedBehaviors[Random.Range(0, ruleset.allowedBehaviors.Count)];
-                guest.behaviorTraits.Add(behavior);
-            }
+            guest.behaviorTraits.Add(ruleset.allowedBehaviors[Random.Range(0, ruleset.allowedBehaviors.Count)]);
         }
 
-        if (ruleset.allowRequirements && ruleset.allowedRequirements != null && ruleset.allowedRequirements.Count > 0)
+        if (ruleset.allowRequirements && ruleset.allowedRequirements != null && Random.value < 0.35f)
         {
-            if (Random.value < 0.35f)
-            {
-                GuestRequirement requirement = ruleset.allowedRequirements[Random.Range(0, ruleset.allowedRequirements.Count)];
-                guest.requirements.Add(requirement);
-            }
+            var compatible = ruleset.allowedRequirements.FindAll(
+                requirement => LevelValidator.RoomMatchesRequirement(sourceRoom, requirement));
+            if (compatible.Count > 0)
+                guest.requirements.Add(compatible[Random.Range(0, compatible.Count)]);
         }
 
-        if (ruleset.allowAdjacencyRules)
+        if (ruleset.allowAdjacencyRules && existingGuests.Count > 0 && Random.value < 0.2f)
         {
-            if (existingGuests.Count > 0 && Random.value < 0.2f)
+            var neighbors = new List<int>();
+            for (int i = 0; i < existingGuests.Count; i++)
             {
-                GeneratedGuestData target = existingGuests[Random.Range(0, existingGuests.Count)];
+                if (!string.IsNullOrWhiteSpace(existingGuests[i].guestName) &&
+                    LevelValidator.AreRoomsAdjacent(sourceRoom, sourceRooms[i]))
+                    neighbors.Add(i);
+            }
 
+            if (neighbors.Count > 0)
+            {
                 guest.adjacencyPreferences.Add(new GuestAdjacencyPreference
                 {
                     type = GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor,
-                    targetGuestName = target.guestName
+                    targetGuestName = existingGuests[neighbors[Random.Range(0, neighbors.Count)]].guestName
                 });
             }
         }
@@ -472,90 +456,77 @@ public static class LevelGenerator
 
 
     private static bool ApplyRequiredGuestInteractions(
-        LevelGeneratorSettings settings,
-        List<GeneratedGuestData> guests)
+        LevelGeneratorSettings settings, List<GeneratedGuestData> guests, List<GeneratedRoomData> sourceRooms)
     {
-        if (settings.requiredGuestInteractions == null ||
-            settings.requiredGuestInteractions.Count == 0)
+        if (settings.requiredGuestInteractions == null || settings.requiredGuestInteractions.Count == 0)
             return true;
 
-        List<GuestInteractionType> interactions =
-            new(settings.requiredGuestInteractions);
-
-        // Prevent duplicate interaction requirements.
-        for (int i = interactions.Count - 1; i >= 0; i--)
-        {
-            if (interactions.IndexOf(interactions[i]) != i)
-                interactions.RemoveAt(i);
-        }
-
-        // Each interaction uses two distinct guests.
-        if (guests.Count < interactions.Count * 2)
-            return false;
-
-        List<int> guestIndices = new();
-
+        var availableGuests = new List<int>();
         for (int i = 0; i < guests.Count; i++)
-            guestIndices.Add(i);
+            availableGuests.Add(i);
+        Shuffle(availableGuests);
 
-        Shuffle(guestIndices);
-
-        for (int i = 0; i < interactions.Count; i++)
+        var assigned = new HashSet<GuestInteractionType>();
+        foreach (GuestInteractionType interaction in settings.requiredGuestInteractions)
         {
-            GeneratedGuestData behaviorGuest =
-                guests[guestIndices[i * 2]];
+            if (!assigned.Add(interaction))
+                continue;
 
-            GeneratedGuestData sensitiveGuest =
-                guests[guestIndices[i * 2 + 1]];
+            if (!LevelValidator.TryGetRequiredInteraction(interaction, out var behavior, out var preference) ||
+                !AssignRequiredPair(behavior, preference, availableGuests, guests, sourceRooms))
+                return false;
+        }
+        return true;
+    }
 
-            GuestBehaviorTrait behavior;
-            GuestAdjacencyPreferenceType preference;
-
-            switch (interactions[i])
+    private static bool AssignRequiredPair(
+        GuestBehaviorTrait behavior, GuestAdjacencyPreferenceType preference,
+        List<int> availableGuests, List<GeneratedGuestData> guests, List<GeneratedRoomData> sourceRooms)
+    {
+        foreach (int actor in availableGuests)
+        {
+            var oldBehaviors = guests[actor].behaviorTraits;
+            guests[actor].behaviorTraits = new List<GuestBehaviorTrait> { behavior };
+            foreach (int sensitive in availableGuests)
             {
-                case GuestInteractionType.PartyNoise:
-                    behavior = GuestBehaviorTrait.Parties;
-                    preference =
-                        GuestAdjacencyPreferenceType.HatesLoudNeighbor;
-                    break;
+                if (actor == sensitive || LevelValidator.BehaviorConflictsWithPreference(preference, guests[sensitive]))
+                    continue;
 
-                case GuestInteractionType.Smoking:
-                    behavior = GuestBehaviorTrait.Smokes;
-                    preference =
-                        GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
-                    break;
+                bool compatible = true;
+                for (int other = 0; other < guests.Count && compatible; other++)
+                {
+                    if (other == sensitive)
+                        continue;
+                    if (LevelValidator.HasNeighborConflict(preference, guests[other], sourceRooms[sensitive], sourceRooms[other]))
+                    {
+                        compatible = false;
+                        break;
+                    }
 
-                case GuestInteractionType.Pets:
-                    behavior = GuestBehaviorTrait.HasPets;
-                    preference =
-                        GuestAdjacencyPreferenceType.AllergicToPets;
-                    break;
+                    foreach (GuestAdjacencyPreference otherPreference in guests[other].adjacencyPreferences)
+                    {
+                        if (other != actor && LevelValidator.HasNeighborConflict(
+                            otherPreference.type, guests[actor], sourceRooms[other], sourceRooms[actor]))
+                        {
+                            compatible = false;
+                            break;
+                        }
+                    }
+                }
 
-                default:
-                    return false;
+                if (!compatible)
+                    continue;
+
+                guests[sensitive].adjacencyPreferences.Clear();
+                guests[sensitive].adjacencyPreferences.Add(new GuestAdjacencyPreference { type = preference });
+                availableGuests.Remove(actor);
+                availableGuests.Remove(sensitive);
+                return true;
             }
 
-            // Keep one behavior per guest.
-            behaviorGuest.behaviorTraits.Clear();
-            behaviorGuest.behaviorTraits.Add(behavior);
-
-            // Prevent guests from disliking their own behavior.
-            behaviorGuest.adjacencyPreferences.RemoveAll(
-                pref => pref.type == preference
-            );
-
-            // Avoid conflicting or redundant adjacency rules.
-            sensitiveGuest.adjacencyPreferences.Clear();
-
-            sensitiveGuest.adjacencyPreferences.Add(
-                new GuestAdjacencyPreference
-                {
-                    type = preference
-                }
-            );
+            guests[actor].behaviorTraits = oldBehaviors;
         }
-
-        return true;
+        return false;
     }
 
     private static void RemoveConflictingGuestPreferences(

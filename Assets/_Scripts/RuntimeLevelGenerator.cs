@@ -4,61 +4,134 @@ using UnityEngine;
 
 public static class RuntimeLevelGenerator
 {
-    public static LevelConfig Generate(
-        LevelGeneratorSettings settings,
-        int seed,
-        int maxAttempts = 300)
+    public static LevelConfig Generate(LevelGeneratorSettings settings, int seed, int maxAttempts = 300)
     {
-        if (settings == null || settings.ruleset == null ||
-            settings.ruleset.allowedTraits == null ||
-            settings.ruleset.allowedTraits.Count == 0 ||
-            settings.possibleGuestNames == null ||
-            settings.possibleGuestNames.Count == 0 ||
-            settings.floorCount <= 0 ||
-            settings.roomsPerFloor <= 0 ||
-            settings.guestCount <= 0)
+        if (TryGenerate(settings, seed, maxAttempts, out LevelConfig level, out _, out string error))
+            return level;
+
+        Debug.LogError(error);
+        return null;
+    }
+
+    public static bool TryGenerate(
+        LevelGeneratorSettings settings, int seed, int maxAttempts,
+        out LevelConfig level, out int attempts, out string error)
+    {
+        level = null;
+        attempts = 0;
+        error = GetConfigurationError(settings, maxAttempts);
+        if (error != null)
         {
-            Debug.LogError("Invalid level generator settings.");
-            return null;
+            error = $"Invalid generator configuration: {error}";
+            return false;
         }
 
-        // Preserve the random state used by the rest of the game.
         Random.State previousState = Random.state;
-
         try
         {
-            // Same seed + same settings = same generated puzzle.
             Random.InitState(seed);
-
-            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            while (attempts < maxAttempts)
             {
-                List<GeneratedRoomData> rooms =
-                    LevelGenerator.GenerateRooms(settings);
+                attempts++;
+                List<GeneratedRoomData> rooms = LevelGenerator.GenerateRooms(settings);
+                List<GeneratedGuestData> guests = LevelGenerator.GenerateGuests(settings, rooms);
 
-                List<GeneratedGuestData> guests =
-                    LevelGenerator.GenerateGuests(settings, rooms);
-
-                if (!LevelValidator.IsInterestingPuzzle(rooms, guests))
+                if (guests.Count != settings.guestCount ||
+                    !LevelValidator.IsInterestingPuzzle(rooms, guests) ||
+                    !LevelValidator.HasMeaningfulRequiredInteractions(rooms, guests, settings.requiredGuestInteractions))
                     continue;
 
-                if (!LevelValidator.HasMeaningfulRequiredInteractions(
-                        rooms,
-                        guests,
-                        settings.requiredGuestInteractions))
-                    continue;
-
-                return CreateLevelConfig(rooms, guests);
+                level = CreateLevelConfig(rooms, guests);
+                return true;
             }
 
-            Debug.LogError(
-                $"Failed to generate a valid puzzle after {maxAttempts} attempts.");
-
-            return null;
+            error = $"No valid puzzle for '{settings.name}' with seed {seed} after {attempts} attempts " +
+                    $"({settings.guestCount} guests). Check room traits, difficulty, and required interactions.";
+            return false;
         }
         finally
         {
             Random.state = previousState;
         }
+    }
+
+    private static string GetConfigurationError(LevelGeneratorSettings settings, int maxAttempts)
+    {
+        if (settings == null || settings.ruleset == null ||
+            settings.ruleset.allowedTraits == null || settings.ruleset.allowedTraits.Count == 0)
+            return "generator settings, a ruleset, and at least one room trait are required.";
+
+        if (settings.possibleGuestNames == null || settings.possibleGuestNames.Count == 0)
+            return "at least one guest name is required.";
+
+        if (settings.floorCount <= 0 || settings.roomsPerFloor <= 0 || settings.guestCount <= 0 || maxAttempts <= 0)
+            return "floor count, rooms per floor, guest count, and attempt limit must be positive.";
+
+        if (settings.minTraitsPerRoom < 0 || settings.maxTraitsPerRoom < settings.minTraitsPerRoom ||
+            settings.minPreferencesPerGuest < 0 || settings.maxPreferencesPerGuest < settings.minPreferencesPerGuest)
+            return "trait and preference ranges must be nonnegative and ordered.";
+
+        long availableRooms = (long)settings.floorCount * settings.roomsPerFloor;
+        var closedByFloor = new Dictionary<int, int>();
+        if (settings.closedRoomRules != null)
+        {
+            foreach (ClosedRoomRule rule in settings.closedRoomRules)
+            {
+                if (rule == null)
+                    continue;
+
+                if (rule.floorIndex < 1 || rule.floorIndex > settings.floorCount ||
+                    rule.closedRoomCount < 0 || rule.closedRoomCount > settings.roomsPerFloor)
+                    return $"invalid room closure on floor {rule.floorIndex}.";
+
+                if (closedByFloor.ContainsKey(rule.floorIndex))
+                    return $"multiple room closure rules for floor {rule.floorIndex}.";
+
+                closedByFloor.Add(rule.floorIndex, rule.closedRoomCount);
+                availableRooms -= rule.closedRoomCount;
+            }
+        }
+
+        if (availableRooms < settings.guestCount)
+            return $"{settings.guestCount} guests require at least that many open rooms, but only {availableRooms} are available.";
+
+        if (settings.requiredGuestInteractions != null)
+        {
+            var interactions = new HashSet<GuestInteractionType>(settings.requiredGuestInteractions);
+            foreach (GuestInteractionType interaction in interactions)
+            {
+                if (!System.Enum.IsDefined(typeof(GuestInteractionType), interaction))
+                    return $"unknown required interaction '{interaction}'.";
+
+                if (!CanGenerateNeighborPair(settings, closedByFloor, interaction == GuestInteractionType.PartyNoise))
+                    return $"{interaction} cannot be generated with neighboring open rooms in this layout.";
+            }
+
+            if (interactions.Count * 2 > settings.guestCount)
+                return $"{interactions.Count} required interactions need {interactions.Count * 2} distinct guests.";
+        }
+
+        return null;
+    }
+
+    private static bool CanGenerateNeighborPair(
+        LevelGeneratorSettings settings, Dictionary<int, int> closedByFloor, bool allowsVertical)
+    {
+        int elevatorColumn = Mathf.Clamp(settings.elevatorColumnIndex, 0, settings.roomsPerFloor);
+        bool canFitHorizontalPair = elevatorColumn >= 2 || settings.roomsPerFloor - elevatorColumn >= 2;
+        bool previousFloorHasOpenRoom = false;
+        for (int floor = 1; floor <= settings.floorCount; floor++)
+        {
+            closedByFloor.TryGetValue(floor, out int closed);
+            int open = settings.roomsPerFloor - closed;
+            if ((canFitHorizontalPair && open >= 2) ||
+                (allowsVertical && previousFloorHasOpenRoom && open > 0))
+                return true;
+
+            previousFloorHasOpenRoom = open > 0;
+        }
+
+        return false;
     }
 
     private static LevelConfig CreateLevelConfig(

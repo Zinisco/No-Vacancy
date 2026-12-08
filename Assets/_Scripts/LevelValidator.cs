@@ -5,86 +5,23 @@ public static class LevelValidator
 {
     public static bool CanSolve(List<GeneratedRoomData> slots, List<GeneratedGuestData> guests)
     {
-        if (slots == null || guests == null)
-            return false;
-
-        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-
-        if (guests.Count > rooms.Count)
-            return false;
-
-        int topFloor = GetTopFloorIndex(rooms);
-
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            if (RoomTraitRules.HasAnyConflict(rooms[i].traits))
-                return false;
-        }
-
-        for (int i = 0; i < guests.Count; i++)
-        {
-            if (RoomTraitRules.HasAnyConflict(guests[i].preferredTraits))
-                return false;
-        }
-
-        for (int i = 0; i < guests.Count; i++)
-        {
-            if (CountMatchingRoomsForGuest(rooms, guests[i], topFloor) == 0)
-                return false;
-        }
-
-        return true;
+        return slots != null && BuildCandidateRooms(GetRoomSlots(slots), guests) != null;
     }
 
     public static bool HasUniqueSolution(List<GeneratedRoomData> slots, List<GeneratedGuestData> guests)
     {
-        if (!CanSolve(slots, guests))
-            return false;
-
-        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-        int solutionCount = CountSolutions(rooms, guests, 2);
-        return solutionCount == 1;
+        return CountSolutions(slots, guests, 2) == 1;
     }
 
-    public static bool HasSolution(
-    List<GeneratedRoomData> slots,
-    List<GeneratedGuestData> guests)
+    public static bool HasSolution(List<GeneratedRoomData> slots, List<GeneratedGuestData> guests)
     {
-        if (!CanSolve(slots, guests))
-            return false;
-
-        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-
-        return CountSolutions(rooms, guests, 1) > 0;
+        return CountSolutions(slots, guests, 1) == 1;
     }
 
-    public static bool IsInterestingPuzzle(List<GeneratedRoomData> slots, List<GeneratedGuestData> guests, float ambiguityThreshold = 0.5f)
+    public static bool IsInterestingPuzzle(
+        List<GeneratedRoomData> slots, List<GeneratedGuestData> guests, float ambiguityThreshold = 0.5f)
     {
-        if (!CanSolve(slots, guests))
-            return false;
-
-        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-        int topFloor = GetTopFloorIndex(rooms);
-
-        int ambiguousGuests = 0;
-
-       for (int i = 0; i < guests.Count; i++)
-        {
-            int matches = CountMatchingRoomsForGuest(rooms, guests[i], topFloor);
-
-            if (matches == 0)
-                return false;
-
-            if (matches >= 2)
-                ambiguousGuests++;
-        }
-
-        int requiredAmbiguous = Mathf.CeilToInt(guests.Count * ambiguityThreshold);
-        if (ambiguousGuests < requiredAmbiguous)
-            return false;
-
-        int solutionCount = CountSolutions(rooms, guests, 2);
-        return CountSolutions(rooms, guests, 1) > 0;
+        return CountSolutions(slots, guests, 1, ambiguityThreshold) == 1;
     }
 
     public static int CountMatchingRoomsForGuest(List<GeneratedRoomData> slots, GeneratedGuestData guest)
@@ -92,122 +29,191 @@ public static class LevelValidator
         if (slots == null || guest == null)
             return 0;
 
-        int topFloor = GetTopFloorIndex(slots);
-        return CountMatchingRoomsForGuest(slots, guest, topFloor);
+        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
+        return GetCompatibleRoomIndices(rooms, guest, GetTopFloorIndex(rooms)).Count;
     }
 
-    private static int CountMatchingRoomsForGuest(List<GeneratedRoomData> slots, GeneratedGuestData guest, int topFloor)
+    private static List<int> GetCompatibleRoomIndices(
+        List<GeneratedRoomData> rooms, GeneratedGuestData guest, int topFloor)
     {
-        if (slots == null || guest == null)
-            return 0;
-
-        int count = 0;
-
-        for (int i = 0; i < slots.Count; i++)
-        {
-            if (slots[i].slotType != SlotType.Room)
-                continue;
-
-            if (RoomMatchesGuest(slots[i], guest, topFloor))
-                count++;
-        }
-
-        return count;
-    }
-
-    private static int CountSolutions(List<GeneratedRoomData> rooms, List<GeneratedGuestData> guests, int stopAfter)
-    {
-        bool[] usedRooms = new bool[rooms.Count];
-        int[] guestToRoom = new int[guests.Count];
-
-        for (int i = 0; i < guestToRoom.Length; i++)
-            guestToRoom[i] = -1;
-
-        int topFloor = GetTopFloorIndex(rooms);
-        List<int> guestOrder = BuildMostConstrainedGuestOrder(rooms, guests, topFloor);
-
-        return CountSolutionsRecursive(
-            rooms,
-            guests,
-            guestOrder,
-            0,
-            usedRooms,
-            guestToRoom,
-            stopAfter,
-            topFloor
-        );
-    }
-
-    private static int CountSolutionsRecursive(
-    List<GeneratedRoomData> rooms,
-    List<GeneratedGuestData> guests,
-    List<int> guestOrder,
-    int guestDepth,
-    bool[] usedRooms,
-    int[] guestToRoom,
-    int stopAfter,
-    int topFloor)
-    {
-        if (guestDepth >= guestOrder.Count)
-        {
-            return FullArrangementIsValid(rooms, guests, guestToRoom) ? 1 : 0;
-        }
-
-        int guestIndex = guestOrder[guestDepth];
-        GeneratedGuestData guest = guests[guestIndex];
-
-        int totalSolutions = 0;
-
+        var candidates = new List<int>();
         for (int roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
         {
-            if (usedRooms[roomIndex])
-                continue;
-
-            if (!RoomMatchesGuest(rooms[roomIndex], guest, topFloor))
-                continue;
-
-            usedRooms[roomIndex] = true;
-
-            guestToRoom[guestIndex] = roomIndex;
-
-            totalSolutions += CountSolutionsRecursive(
-                rooms,
-                guests,
-                guestOrder,
-                guestDepth + 1,
-                usedRooms,
-                guestToRoom,
-                stopAfter,
-                topFloor
-            );
-
-            guestToRoom[guestIndex] = -1;
-
-            usedRooms[roomIndex] = false;
-
-            if (totalSolutions >= stopAfter)
-                return totalSolutions;
+            if (RoomMatchesGuest(rooms[roomIndex], guest, topFloor))
+                candidates.Add(roomIndex);
         }
 
-        return totalSolutions;
+        return candidates;
     }
 
-    private static List<int> BuildMostConstrainedGuestOrder(List<GeneratedRoomData> rooms, List<GeneratedGuestData> guests, int topFloor)
+    private static List<int>[] BuildCandidateRooms(
+        List<GeneratedRoomData> rooms, List<GeneratedGuestData> guests)
     {
-        List<int> indices = new List<int>();
+        if (guests == null || guests.Count == 0 || guests.Count > rooms.Count)
+            return null;
 
-        for (int i = 0; i < guests.Count; i++)
-            indices.Add(i);
-
-        indices.Sort((a, b) =>
+        foreach (GeneratedRoomData room in rooms)
         {
-            int countA = CountMatchingRoomsForGuest(rooms, guests[a], topFloor);
-            int countB = CountMatchingRoomsForGuest(rooms, guests[b], topFloor);
+            if (RoomTraitRules.HasAnyConflict(room.traits))
+                return null;
+        }
 
-            return countA.CompareTo(countB);
-        });
+        int topFloor = GetTopFloorIndex(rooms);
+        var candidates = new List<int>[guests.Count];
+        for (int guestIndex = 0; guestIndex < guests.Count; guestIndex++)
+        {
+            GeneratedGuestData guest = guests[guestIndex];
+            if (guest == null || RoomTraitRules.HasAnyConflict(guest.preferredTraits))
+                return null;
 
-        return indices;
+            candidates[guestIndex] = GetCompatibleRoomIndices(rooms, guest, topFloor);
+            if (candidates[guestIndex].Count == 0)
+                return null;
+        }
+
+        return candidates;
+    }
+
+    private enum NeighborConflict
+    {
+        None = 0,
+        Horizontal = 1,
+        Noise = 2
+    }
+
+    private static int CountSolutions(
+        List<GeneratedRoomData> slots, List<GeneratedGuestData> guests, int stopAfter,
+        float ambiguityThreshold = 0)
+    {
+        if (slots == null)
+            return 0;
+
+        List<GeneratedRoomData> rooms = GetRoomSlots(slots);
+        List<int>[] candidates = BuildCandidateRooms(rooms, guests);
+        if (candidates == null)
+            return 0;
+
+        var order = new List<int>(guests.Count);
+        int ambiguous = 0;
+        for (int i = 0; i < guests.Count; i++)
+        {
+            order.Add(i);
+            if (candidates[i].Count > 1)
+                ambiguous++;
+        }
+
+        if (ambiguous < Mathf.CeilToInt(guests.Count * ambiguityThreshold))
+            return 0;
+
+        order.Sort((a, b) => candidates[a].Count.CompareTo(candidates[b].Count));
+
+        var conflicts = new List<(int guest, NeighborConflict type)>[guests.Count];
+        var namedPreferences = new List<(int guest, string name)>();
+        for (int i = 0; i < guests.Count; i++)
+        {
+            foreach (GuestAdjacencyPreference preference in guests[i].adjacencyPreferences)
+            {
+                if (preference.type == GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor)
+                {
+                    namedPreferences.Add((i, preference.targetGuestName));
+                    continue;
+                }
+
+                for (int j = 0; j < guests.Count; j++)
+                {
+                    if (i == j)
+                        continue;
+
+                    NeighborConflict type = GetNeighborConflict(preference.type, guests[j]);
+                    if (type == NeighborConflict.None)
+                        continue;
+
+                    (conflicts[i] ??= new()).Add((j, type));
+                    (conflicts[j] ??= new()).Add((i, type));
+                }
+            }
+        }
+
+        var usedRooms = new bool[rooms.Count];
+        var assignments = new int[guests.Count];
+        System.Array.Fill(assignments, -1);
+        int solutions = 0;
+        Search(0);
+        return solutions;
+
+        void Search(int depth)
+        {
+            if (depth == order.Count)
+            {
+                foreach (var preference in namedPreferences)
+                {
+                    if (!HasNamedNeighbor(preference.guest, preference.name, rooms, guests, assignments))
+                        return;
+                }
+
+                solutions++;
+                return;
+            }
+
+            int guest = order[depth];
+            foreach (int room in candidates[guest])
+            {
+                if (usedRooms[room])
+                    continue;
+
+                if (conflicts[guest] != null && HasConflict(rooms[room], conflicts[guest]))
+                    continue;
+
+                usedRooms[room] = true;
+                assignments[guest] = room;
+                Search(depth + 1);
+                assignments[guest] = -1;
+                usedRooms[room] = false;
+                if (solutions >= stopAfter)
+                    return;
+            }
+        }
+
+        bool HasConflict(GeneratedRoomData room, List<(int guest, NeighborConflict type)> neighbors)
+        {
+            foreach (var neighbor in neighbors)
+            {
+                int otherRoom = assignments[neighbor.guest];
+                if (otherRoom < 0)
+                    continue;
+
+                bool adjacent = neighbor.type == NeighborConflict.Noise
+                    ? AreRoomsNoiseAdjacent(room, rooms[otherRoom])
+                    : AreRoomsAdjacent(room, rooms[otherRoom]);
+                if (adjacent)
+                    return true;
+            }
+
+            return false;
+        }
+    }
+
+    private static NeighborConflict GetNeighborConflict(
+        GuestAdjacencyPreferenceType preference, GeneratedGuestData neighbor)
+    {
+        switch (preference)
+        {
+            case GuestAdjacencyPreferenceType.HatesSmokingNeighbor:
+                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.Smokes))
+                    return NeighborConflict.Horizontal;
+                break;
+            case GuestAdjacencyPreferenceType.AllergicToPets:
+                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
+                    return NeighborConflict.Horizontal;
+                break;
+            case GuestAdjacencyPreferenceType.HatesLoudNeighbor:
+                if (neighbor.behaviorTraits.Contains(GuestBehaviorTrait.Parties) ||
+                    neighbor.behaviorTraits.Contains(GuestBehaviorTrait.HasPets))
+                    return NeighborConflict.Noise;
+                break;
+        }
+
+        return NeighborConflict.None;
     }
 
     private static List<GeneratedRoomData> GetRoomSlots(List<GeneratedRoomData> slots)
@@ -226,7 +232,7 @@ public static class LevelValidator
         return rooms;
     }
 
-    private static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest, int topFloor)
+    internal static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest, int topFloor)
     {
         for (int i = 0; i < guest.preferredTraits.Count; i++)
         {
@@ -242,21 +248,38 @@ public static class LevelValidator
 
         for (int i = 0; i < guest.requirements.Count; i++)
         {
-            switch (guest.requirements[i])
-            {
-                case GuestRequirement.WantsCleanRoom:
-                    if (room.traits.Contains(RoomTrait.Dirty))
-                        return false;
-                    break;
-
-                case GuestRequirement.HatesElevatorNoise:
-                    if (room.traits.Contains(RoomTrait.NearElevator))
-                        return false;
-                    break;
-            }
+            if (!RoomMatchesRequirement(room, guest.requirements[i]))
+                return false;
         }
 
         return true;
+    }
+
+    internal static bool RoomMatchesRequirement(GeneratedRoomData room, GuestRequirement requirement)
+    {
+        return requirement switch
+        {
+            GuestRequirement.WantsCleanRoom => !room.traits.Contains(RoomTrait.Dirty),
+            GuestRequirement.HatesElevatorNoise => !room.traits.Contains(RoomTrait.NearElevator),
+            _ => true
+        };
+    }
+
+    internal static bool BehaviorConflictsWithPreference(GuestAdjacencyPreferenceType preference, GeneratedGuestData guest)
+    {
+        return GetNeighborConflict(preference, guest) != NeighborConflict.None;
+    }
+
+    internal static bool HasNeighborConflict(
+        GuestAdjacencyPreferenceType preference, GeneratedGuestData neighbor,
+        GeneratedRoomData room, GeneratedRoomData neighborRoom)
+    {
+        return GetNeighborConflict(preference, neighbor) switch
+        {
+            NeighborConflict.Horizontal => AreRoomsAdjacent(room, neighborRoom),
+            NeighborConflict.Noise => AreRoomsNoiseAdjacent(room, neighborRoom),
+            _ => false
+        };
     }
 
     private static bool RoomMatchesFloorPreference(GeneratedRoomData room, FloorPreference preference, int topFloor)
@@ -277,85 +300,24 @@ public static class LevelValidator
         }
     }
 
-    private static bool FullArrangementIsValid(
-    List<GeneratedRoomData> rooms,
-    List<GeneratedGuestData> guests,
-    int[] guestToRoom)
+    private static bool HasNamedNeighbor(
+        int guest, string targetName, List<GeneratedRoomData> rooms,
+        List<GeneratedGuestData> guests, int[] assignments)
     {
-        for (int guestIndex = 0; guestIndex < guests.Count; guestIndex++)
-        {
-            GeneratedGuestData guest = guests[guestIndex];
-            GeneratedRoomData room = rooms[guestToRoom[guestIndex]];
-
-            foreach (GuestAdjacencyPreference pref in guest.adjacencyPreferences)
-            {
-                if (!AdjacencyPreferenceSatisfied(pref, guestIndex, room, rooms, guests, guestToRoom))
-                    return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool AdjacencyPreferenceSatisfied(
-       GuestAdjacencyPreference pref,
-       int guestIndex,
-       GeneratedRoomData guestRoom,
-       List<GeneratedRoomData> rooms,
-       List<GeneratedGuestData> guests,
-       int[] guestToRoom)
-    {
-        bool foundNamedNeighbor = false;
+        if (string.IsNullOrWhiteSpace(targetName))
+            return false;
 
         for (int i = 0; i < guests.Count; i++)
         {
-            if (i == guestIndex)
-                continue;
-
-            GeneratedGuestData otherGuest = guests[i];
-            GeneratedRoomData otherRoom = rooms[guestToRoom[i]];
-
-            bool adjacent = AreRoomsAdjacent(guestRoom, otherRoom);
-            bool noiseAdjacent = AreRoomsNoiseAdjacent(guestRoom, otherRoom);
-
-            switch (pref.type)
-            {
-                case GuestAdjacencyPreferenceType.HatesSmokingNeighbor:
-                    if (adjacent &&
-                        otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.Smokes))
-                        return false;
-                    break;
-
-                case GuestAdjacencyPreferenceType.HatesLoudNeighbor:
-                    if (noiseAdjacent &&
-                        (otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.Parties) ||
-                         otherGuest.behaviorTraits.Contains(GuestBehaviorTrait.HasPets)))
-                    {
-                        return false;
-                    }
-                    break;
-
-                case GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor:
-                    if (adjacent &&
-                        otherGuest.guestName == pref.targetGuestName)
-                        foundNamedNeighbor = true;
-                    break;
-                case GuestAdjacencyPreferenceType.AllergicToPets:
-                    if (adjacent &&
-                        otherGuest.behaviorTraits.Contains(
-                            GuestBehaviorTrait.HasPets))
-                        return false;
-                    break;
-            }
+            if (i != guest && guests[i].guestName == targetName &&
+                AreRoomsAdjacent(rooms[assignments[guest]], rooms[assignments[i]]))
+                return true;
         }
 
-        if (pref.type == GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor)
-            return foundNamedNeighbor;
-
-        return true;
+        return false;
     }
 
-    private static bool AreRoomsAdjacent(GeneratedRoomData a, GeneratedRoomData b)
+    internal static bool AreRoomsAdjacent(GeneratedRoomData a, GeneratedRoomData b)
     {
         if (a.floorIndex != b.floorIndex)
             return false;
@@ -375,7 +337,7 @@ public static class LevelValidator
     }
 
 
-    private static int GetTopFloorIndex(List<GeneratedRoomData> rooms)
+    internal static int GetTopFloorIndex(List<GeneratedRoomData> rooms)
     {
         int topFloor = 1;
 
@@ -388,6 +350,30 @@ public static class LevelValidator
         return topFloor;
     }
 
+
+    internal static bool TryGetRequiredInteraction(
+        GuestInteractionType interaction, out GuestBehaviorTrait behavior, out GuestAdjacencyPreferenceType preference)
+    {
+        switch (interaction)
+        {
+            case GuestInteractionType.PartyNoise:
+                behavior = GuestBehaviorTrait.Parties;
+                preference = GuestAdjacencyPreferenceType.HatesLoudNeighbor;
+                return true;
+            case GuestInteractionType.Smoking:
+                behavior = GuestBehaviorTrait.Smokes;
+                preference = GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
+                return true;
+            case GuestInteractionType.Pets:
+                behavior = GuestBehaviorTrait.HasPets;
+                preference = GuestAdjacencyPreferenceType.AllergicToPets;
+                return true;
+            default:
+                behavior = default;
+                preference = default;
+                return false;
+        }
+    }
 
     public static bool HasMeaningfulRequiredInteractions(
         List<GeneratedRoomData> slots,
@@ -403,36 +389,8 @@ public static class LevelValidator
 
         foreach (GuestInteractionType interaction in requiredInteractions)
         {
-            GuestBehaviorTrait behavior;
-            GuestAdjacencyPreferenceType preference;
-            bool usesNoiseAdjacency;
-
-            switch (interaction)
-            {
-                case GuestInteractionType.PartyNoise:
-                    behavior = GuestBehaviorTrait.Parties;
-                    preference =
-                        GuestAdjacencyPreferenceType.HatesLoudNeighbor;
-                    usesNoiseAdjacency = true;
-                    break;
-
-                case GuestInteractionType.Smoking:
-                    behavior = GuestBehaviorTrait.Smokes;
-                    preference =
-                        GuestAdjacencyPreferenceType.HatesSmokingNeighbor;
-                    usesNoiseAdjacency = false;
-                    break;
-
-                case GuestInteractionType.Pets:
-                    behavior = GuestBehaviorTrait.HasPets;
-                    preference =
-                        GuestAdjacencyPreferenceType.AllergicToPets;
-                    usesNoiseAdjacency = false;
-                    break;
-
-                default:
-                    return false;
-            }
+            if (!TryGetRequiredInteraction(interaction, out var behavior, out var preference))
+                return false;
 
             bool meaningful = false;
 
@@ -474,11 +432,7 @@ public static class LevelValidator
                                     roomB, guests[b], topFloor))
                                 continue;
 
-                            bool adjacent = usesNoiseAdjacency
-                                ? AreRoomsNoiseAdjacent(roomA, roomB)
-                                : AreRoomsAdjacent(roomA, roomB);
-
-                            if (adjacent)
+                            if (HasNeighborConflict(preference, guests[a], roomB, roomA))
                             {
                                 meaningful = true;
                                 break;

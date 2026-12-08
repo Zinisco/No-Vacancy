@@ -1,0 +1,6 @@
+{
+    "name": "NoVacancy.PlayModeTests",
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

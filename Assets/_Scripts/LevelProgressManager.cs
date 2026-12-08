@@ -50,56 +50,29 @@ public class LevelProgressManager : MonoBehaviour
 
     public void StartNewGame()
     {
-        if (GetTotalLevelCount() == 0)
-        {
-            Debug.LogError("No chapters or levels configured.");
-            return;
-        }
-
-        currentChapterIndex = 0;
-        currentLevelIndex = 0;
-        ShouldPlayIntroDialogue = true;
-        currentPuzzleSeed = CreateNewSeed();
-
-        SaveCurrentProgress();
-        LoadGeneratedLevel();
+        LoadLevelAtFlatIndex(0, CreateNewSeed(), playIntro: true, saveProgress: true);
     }
 
     public void ContinueGame()
     {
-        if (GetTotalLevelCount() == 0)
-        {
-            Debug.LogError("No chapters or levels configured.");
-            return;
-        }
-
         int savedLevel = PlayerPrefs.GetInt(CurrentLevelKey, 0);
-
-        SetCurrentLevelFromFlatIndex(savedLevel);
-
-        currentPuzzleSeed = PlayerPrefs.GetInt(PuzzleSeedKey, 0);
-
-        if (currentPuzzleSeed == 0)
-        {
-            currentPuzzleSeed = CreateNewSeed();
-            SaveCurrentProgress();
-        }
-
-        ShouldPlayIntroDialogue = false;
-        LoadGeneratedLevel();
+        int savedSeed = PlayerPrefs.GetInt(PuzzleSeedKey, 0);
+        bool validSavedLevel = savedLevel >= 0 && savedLevel < GetTotalLevelCount();
+        LoadLevelAtFlatIndex(validSavedLevel ? savedLevel : 0, savedSeed == 0 ? CreateNewSeed() : savedSeed,
+            playIntro: false, saveProgress: savedSeed == 0 || !validSavedLevel);
     }
 
     public void RetryCurrentLevel()
     {
-        ShouldPlayIntroDialogue = false;
-
         if (CurrentLevelConfig != null)
         {
+            ShouldPlayIntroDialogue = false;
             SceneManager.LoadScene(gameplaySceneName);
             return;
         }
 
-        LoadGeneratedLevel();
+        LoadGeneratedLevel(currentChapterIndex, currentLevelIndex,
+            currentPuzzleSeed == 0 ? CreateNewSeed() : currentPuzzleSeed, playIntro: false, saveProgress: false);
     }
 
     public void CompleteCurrentLevel(int starsEarned)
@@ -129,61 +102,70 @@ public class LevelProgressManager : MonoBehaviour
             return;
         }
 
-        SetCurrentLevelFromFlatIndex(nextFlatIndex);
-
-        ShouldPlayIntroDialogue = false;
-        currentPuzzleSeed = CreateNewSeed();
-
-        SaveCurrentProgress();
-        LoadGeneratedLevel();
+        LoadLevelAtFlatIndex(nextFlatIndex, CreateNewSeed(), playIntro: false, saveProgress: true);
     }
 
-    private void LoadGeneratedLevel()
+    private void LoadLevelAtFlatIndex(int flatIndex, int seed, bool playIntro, bool saveProgress)
     {
-        if (!TryGetCurrentChapter(out ChapterConfig chapter))
+        for (int chapterIndex = 0; chapterIndex < chapters.Count; chapterIndex++)
+        {
+            int levelCount = chapters[chapterIndex] != null ? Mathf.Max(0, chapters[chapterIndex].levelCount) : 0;
+            if (flatIndex < levelCount)
+            {
+                LoadGeneratedLevel(chapterIndex, flatIndex, seed, playIntro, saveProgress);
+                return;
+            }
+
+            flatIndex -= levelCount;
+        }
+
+        Debug.LogError("No chapter or level is configured for this progression entry.");
+    }
+
+    private void LoadGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro, bool saveProgress)
+    {
+        if (chapterIndex < 0 || chapterIndex >= chapters.Count || chapters[chapterIndex] == null)
+        {
+            Debug.LogError("No chapter is configured for this progression entry.");
             return;
+        }
 
-        LevelGeneratorSettings settings =
-            CreateSettingsForCurrentLevel(chapter);
-
+        ChapterConfig chapter = chapters[chapterIndex];
+        LevelGeneratorSettings settings = CreateSettingsForCurrentLevel(chapter, chapterIndex, levelIndex);
         if (settings == null)
             return;
 
         LevelConfig generatedLevel;
-
         try
         {
-            generatedLevel = RuntimeLevelGenerator.Generate(
-                settings, currentPuzzleSeed);
+            if (!RuntimeLevelGenerator.TryGenerate(settings, seed, 300, out generatedLevel, out _, out string error))
+            {
+                Debug.LogError($"Could not generate chapter '{chapter.chapterName}' level {levelIndex + 1}. {error}");
+                return;
+            }
         }
         finally
         {
             Destroy(settings);
         }
 
-        if (generatedLevel == null)
-        {
-            Debug.LogError(
-                "Could not generate a valid puzzle. " +
-                "Check chapter difficulty and generator settings.");
-            return;
-        }
-
         LevelConfig previousLevel = CurrentLevelConfig;
+        currentChapterIndex = chapterIndex;
+        currentLevelIndex = levelIndex;
+        currentPuzzleSeed = seed;
         CurrentLevelConfig = generatedLevel;
+        ShouldPlayIntroDialogue = playIntro;
 
-        if (previousLevel != null &&
-            previousLevel != generatedLevel)
-        {
+        if (saveProgress)
+            SaveCurrentProgress();
+
+        if (previousLevel != null)
             Destroy(previousLevel);
-        }
 
         SceneManager.LoadScene(gameplaySceneName);
     }
 
-
-    private LevelGeneratorSettings CreateSettingsForCurrentLevel(
-        ChapterConfig chapter)
+    private LevelGeneratorSettings CreateSettingsForCurrentLevel(ChapterConfig chapter, int chapterIndex, int levelIndex)
     {
         if (chapter.baseGeneratorSettings == null)
         {
@@ -226,12 +208,10 @@ public class LevelProgressManager : MonoBehaviour
                 : new List<GuestRequirement>()
         };
 
-        settings.closedRoomRules = new List<ClosedRoomRule>();
-
         // Find the latest difficulty milestone for this level.
         LevelDifficultyStep activeStep = null;
         int highestStartingLevel = 0;
-        int chapterLevel = currentLevelIndex + 1;
+        int chapterLevel = levelIndex + 1;
 
         if (chapter.difficultySteps != null)
         {
@@ -281,18 +261,10 @@ public class LevelProgressManager : MonoBehaviour
                     if (rule == null)
                         continue;
 
-                    if (rule.floorIndex < 1 ||
-                        rule.floorIndex > settings.floorCount)
-                        continue;
-
                     settings.closedRoomRules.Add(new ClosedRoomRule
                     {
                         floorIndex = rule.floorIndex,
-                        closedRoomCount = Mathf.Clamp(
-                            rule.closedRoomCount,
-                            0,
-                            settings.roomsPerFloor
-                        )
+                        closedRoomCount = rule.closedRoomCount
                     });
                 }
             }
@@ -301,66 +273,30 @@ public class LevelProgressManager : MonoBehaviour
 
         // Unlocks accumulate from previous chapters and
         // earlier levels in the current chapter.
-        for (int c = 0; c <= currentChapterIndex; c++)
+        for (int c = 0; c <= chapterIndex; c++)
         {
             ChapterConfig sourceChapter = chapters[c];
 
             if (sourceChapter == null)
                 continue;
 
-            // Include traits and mechanics available from the
-            // base settings of previously completed chapters.
-            if (c < currentChapterIndex &&
-                sourceChapter.baseGeneratorSettings != null)
-            {
-                MergeRuleset(
-                    settings.ruleset,
-                    sourceChapter.baseGeneratorSettings.ruleset);
-            }
+            if (c < chapterIndex && sourceChapter.baseGeneratorSettings != null)
+                MergeRuleset(settings.ruleset, sourceChapter.baseGeneratorSettings.ruleset);
 
             if (sourceChapter.difficultySteps == null)
                 continue;
 
-            int lastUnlockedLevel = c < currentChapterIndex
-                ? sourceChapter.levelCount
-                : chapterLevel;
-
-            foreach (LevelDifficultyStep step in
-                     sourceChapter.difficultySteps)
+            int lastUnlockedLevel = c < chapterIndex ? sourceChapter.levelCount : chapterLevel;
+            foreach (LevelDifficultyStep step in sourceChapter.difficultySteps)
             {
-                if (step == null ||
-                    step.startingLevel > lastUnlockedLevel)
-                    continue;
-
-                ApplyUnlocks(settings.ruleset, step);
+                if (step != null && step.startingLevel <= lastUnlockedLevel)
+                    ApplyUnlocks(settings.ruleset, step);
             }
         }
 
         return settings;
     }
 
-
-    private bool TryGetCurrentChapter(out ChapterConfig chapter)
-    {
-        chapter = null;
-
-        if (currentChapterIndex < 0 ||
-            currentChapterIndex >= chapters.Count)
-        {
-            Debug.LogError("Invalid chapter index.");
-            return false;
-        }
-
-        chapter = chapters[currentChapterIndex];
-
-        if (chapter == null)
-        {
-            Debug.LogError("ChapterConfig is missing.");
-            return false;
-        }
-
-        return true;
-    }
 
     private int CreateNewSeed()
     {
@@ -405,31 +341,6 @@ public class LevelProgressManager : MonoBehaviour
         }
 
         return index + currentLevelIndex;
-    }
-
-    private void SetCurrentLevelFromFlatIndex(int flatIndex)
-    {
-        int runningIndex = Mathf.Max(0, flatIndex);
-
-        for (int c = 0; c < chapters.Count; c++)
-        {
-            if (chapters[c] == null)
-                continue;
-
-            int levelCount = Mathf.Max(0, chapters[c].levelCount);
-
-            if (runningIndex < levelCount)
-            {
-                currentChapterIndex = c;
-                currentLevelIndex = runningIndex;
-                return;
-            }
-
-            runningIndex -= levelCount;
-        }
-
-        currentChapterIndex = 0;
-        currentLevelIndex = 0;
     }
 
     private void SaveBestStars(int levelIndex, int starsEarned)
@@ -483,17 +394,8 @@ public class LevelProgressManager : MonoBehaviour
         chapters.Add(chapter);
         gameplaySceneName = SceneManager.GetActiveScene().name;
 
-        currentChapterIndex = 0;
-        currentLevelIndex = Mathf.Clamp(
-            levelNumber - 1,
-            0,
-            chapter.levelCount - 1
-        );
-
-        ShouldPlayIntroDialogue = !skipIntro;
-        currentPuzzleSeed = CreateNewSeed();
-
-        LoadGeneratedLevel();
+        int levelIndex = Mathf.Clamp(levelNumber - 1, 0, Mathf.Max(0, chapter.levelCount - 1));
+        LoadLevelAtFlatIndex(levelIndex, CreateNewSeed(), playIntro: !skipIntro, saveProgress: false);
     }
 
     private void ApplyUnlocks(
