@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class TraitTooltipPanel : MonoBehaviour
 {
@@ -22,7 +23,15 @@ public class TraitTooltipPanel : MonoBehaviour
     [SerializeField] private GuestRequirementIconDatabase requirementIconDatabase;
     [SerializeField] private GuestAdjacencyPreferenceIconDatabase adjacencyIconDatabase;
 
-    private const int MaxGuestTooltipRows = 5;
+    private const float HeaderHeight = 84f;
+    private const float RowHeight = 36f;
+    private const float Padding = 12f;
+
+    private RectTransform panel;
+    private RectTransform content;
+    private ScrollRect scroll;
+    private int shownRows;
+    private Rect lastSafeArea;
 
     private void Awake()
     {
@@ -33,6 +42,7 @@ public class TraitTooltipPanel : MonoBehaviour
         }
 
         Instance = this;
+        ConfigureLayout();
         Hide();
     }
 
@@ -77,13 +87,11 @@ public class TraitTooltipPanel : MonoBehaviour
         ShowRoot(title, subtitle);
         ClearRows();
 
-        if (traits == null || traits.Count == 0)
-            return;
+        if (traits != null)
+            foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
+                AddTraitRow(trait);
 
-        for (int i = 0; i < traits.Count; i++)
-        {
-            AddTraitRow(traits[i]);
-        }
+        ResizeToContent();
     }
 
     private void ShowGuestContent(
@@ -98,22 +106,27 @@ public class TraitTooltipPanel : MonoBehaviour
         ShowRoot(title, subtitle);
         ClearRows();
 
-        int added = 0;
+        if (traits != null)
+            foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
+                AddTraitRow(trait);
 
-        for (int i = 0; traits != null && i < traits.Count && added < MaxGuestTooltipRows; i++, added++)
-            AddTraitRow(traits[i]);
+        if (floorPreferences != null)
+            foreach (FloorPreference preference in floorPreferences)
+                AddFloorPreferenceRow(preference);
 
-        for (int i = 0; floorPreferences != null && i < floorPreferences.Count && added < MaxGuestTooltipRows; i++, added++)
-            AddFloorPreferenceRow(floorPreferences[i]);
+        if (behaviorTraits != null)
+            foreach (GuestBehaviorTrait behavior in behaviorTraits)
+                AddBehaviorRow(behavior);
 
-        for (int i = 0; behaviorTraits != null && i < behaviorTraits.Count && added < MaxGuestTooltipRows; i++, added++)
-            AddBehaviorRow(behaviorTraits[i]);
+        if (requirements != null)
+            foreach (GuestRequirement requirement in requirements)
+                AddRequirementRow(requirement);
 
-        for (int i = 0; requirements != null && i < requirements.Count && added < MaxGuestTooltipRows; i++, added++)
-            AddRequirementRow(requirements[i]);
+        if (adjacencyPreferences != null)
+            foreach (GuestAdjacencyPreference preference in adjacencyPreferences)
+                AddAdjacencyRow(preference);
 
-        for (int i = 0; adjacencyPreferences != null && i < adjacencyPreferences.Count && added < MaxGuestTooltipRows; i++, added++)
-            AddAdjacencyRow(adjacencyPreferences[i]);
+        ResizeToContent();
     }
 
     private void ShowRoot(string title, string subtitle)
@@ -128,9 +141,107 @@ public class TraitTooltipPanel : MonoBehaviour
             subtitleText.text = subtitle;
     }
 
+    private void ConfigureLayout()
+    {
+        panel = root != null ? root.transform as RectTransform : null;
+        content = rowContainer as RectTransform;
+        if (panel == null || content == null)
+            return;
+
+        panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.zero;
+        ConfigureHeader(titleText, -6f, 40f);
+        ConfigureHeader(subtitleText, -47f, 28f);
+
+        var viewportObject = new GameObject("Tooltip Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        viewportObject.GetComponent<Image>().color = Color.clear;
+        var viewport = (RectTransform)viewportObject.transform;
+        viewport.SetParent(panel, false);
+        viewport.anchorMin = Vector2.zero;
+        viewport.anchorMax = Vector2.one;
+        viewport.offsetMin = new Vector2(Padding, Padding);
+        viewport.offsetMax = new Vector2(-Padding, -HeaderHeight);
+
+        content.SetParent(viewport, false);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = Vector2.one;
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = Vector2.zero;
+        if (content.TryGetComponent(out VerticalLayoutGroup layout))
+        {
+            layout.padding = new RectOffset();
+            layout.spacing = 0f;
+            layout.childControlWidth = true;
+            layout.childForceExpandWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandHeight = false;
+        }
+
+        scroll = viewportObject.GetComponent<ScrollRect>();
+        scroll.content = content;
+        scroll.viewport = viewport;
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = RowHeight;
+    }
+
+    private static void ConfigureHeader(TMP_Text text, float top, float height)
+    {
+        if (text == null)
+            return;
+
+        RectTransform rect = text.rectTransform;
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.sizeDelta = new Vector2(-2f * Padding, height);
+        rect.anchoredPosition = new Vector2(0f, top);
+        text.margin = Vector4.zero;
+        text.alignment = TextAlignmentOptions.Left;
+    }
+
+    private void ResizeToContent(bool resetScroll = true)
+    {
+        if (panel == null || content == null || !(panel.parent is RectTransform parent))
+            return;
+
+        Canvas canvas = panel.GetComponentInParent<Canvas>();
+        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+        lastSafeArea = Screen.safeArea;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, lastSafeArea.min, camera, out Vector2 min);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, lastSafeArea.max, camera, out Vector2 max);
+        min = Vector2.Max(min, parent.rect.min);
+        max = Vector2.Min(max, parent.rect.max);
+
+        float safeWidth = Mathf.Max(1f, max.x - min.x - 2f * Padding);
+        float safeHeight = Mathf.Max(1f, max.y - min.y - 2f * Padding);
+        float rowsHeight = shownRows * RowHeight;
+        panel.anchoredPosition = min - parent.rect.min + Vector2.one * Padding;
+        panel.sizeDelta = new Vector2(Mathf.Min(300f, safeWidth),
+            Mathf.Min(HeaderHeight + rowsHeight + Padding, safeHeight));
+        content.sizeDelta = new Vector2(0f, rowsHeight);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+        if (scroll != null)
+        {
+            scroll.vertical = rowsHeight > scroll.viewport.rect.height;
+            if (resetScroll || !scroll.vertical)
+            {
+                scroll.StopMovement();
+                content.anchoredPosition = Vector2.zero;
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (root != null && root.activeInHierarchy && Screen.safeArea != lastSafeArea)
+            ResizeToContent(false);
+    }
+
     private void AddTraitRow(RoomTrait trait)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
+        shownRows++;
         Sprite icon = traitIconDatabase != null ? traitIconDatabase.GetIcon(trait) : null;
         string label = RoomTraitUtility.GetDisplayName(trait);
         row.SetData(icon, label);
@@ -139,6 +250,7 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddFloorPreferenceRow(FloorPreference preference)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
+        shownRows++;
         Sprite icon = floorPreferenceIconDatabase != null ? floorPreferenceIconDatabase.GetIcon(preference) : null;
         string label = FloorPreferenceUtility.GetDisplayName(preference);
         row.SetData(icon, label);
@@ -147,6 +259,7 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddBehaviorRow(GuestBehaviorTrait behavior)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
+        shownRows++;
 
         Sprite icon = behaviorIconDatabase != null
             ? behaviorIconDatabase.GetIcon(behavior)
@@ -160,6 +273,7 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddRequirementRow(GuestRequirement requirement)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
+        shownRows++;
         Sprite icon = requirementIconDatabase != null ? requirementIconDatabase.GetIcon(requirement) : null;
         string label = GuestRequirementUtility.GetDisplayName(requirement);
         row.SetData(icon, label);
@@ -168,6 +282,7 @@ public class TraitTooltipPanel : MonoBehaviour
     private void AddAdjacencyRow(GuestAdjacencyPreference preference)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
+        shownRows++;
 
         Sprite icon = adjacencyIconDatabase != null
             ? adjacencyIconDatabase.GetIcon(preference.type)
@@ -188,12 +303,15 @@ public class TraitTooltipPanel : MonoBehaviour
 
     private void ClearRows()
     {
+        shownRows = 0;
         if (rowContainer == null)
             return;
 
         for (int i = rowContainer.childCount - 1; i >= 0; i--)
         {
-            Destroy(rowContainer.GetChild(i).gameObject);
+            GameObject row = rowContainer.GetChild(i).gameObject;
+            row.SetActive(false);
+            Destroy(row);
         }
     }
 }

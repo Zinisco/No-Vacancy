@@ -87,14 +87,10 @@ public class GameManager : MonoBehaviour
     {
         LevelProgressManager manager = LevelProgressManager.Instance;
 
-        // Create a progression manager when testing directly
-        // from the Game scene.
-        if (manager == null && testChapter != null)
+        if (manager == null && testChapter != null && levelConfig == null)
         {
-            GameObject managerObject =
-                new GameObject("LevelProgressManager");
-
-            manager = managerObject.AddComponent<LevelProgressManager>();
+            Debug.LogError("GameScene needs a LevelProgressManager with the shared chapter catalog for playtesting.");
+            return;
         }
 
         // Only generate a test puzzle if one doesn't
@@ -280,15 +276,11 @@ public class GameManager : MonoBehaviour
         nextCardId = 0;
 
         int roomCount = GetGuestRoomSlotCount();
-        int clampedHandSize = Mathf.Min(handManager.BaseMaxHandSize, roomCount);
-
-        handManager.SetMaxHandSize(clampedHandSize);
-
         DrawCards(levelConfig.guests.Count);
 
         RefreshSubmitButtonState();
 
-        Log($"Game started. Rooms: {roomCount}, Hand Size: {clampedHandSize}");
+        Log($"Game started. Rooms: {roomCount}, Refill threshold: {handManager.RefillThreshold}");
     }
 
     // Spawn a RoomSlot or ElevatorSlot based on the provided LevelRoomEntry data.
@@ -513,7 +505,7 @@ public class GameManager : MonoBehaviour
     {
         int drawsRemaining = amount;
 
-        while (drawsRemaining > 0 && handManager.HasSpace && guestQueue.Count > 0)
+        while (drawsRemaining > 0 && handManager.CanAutoRefill && guestQueue.Count > 0)
         {
             LevelGuestEntry guestData = guestQueue.Dequeue();
             GuestCard newCard = CreateGuestCardFromData(guestData);
@@ -557,12 +549,6 @@ public class GameManager : MonoBehaviour
         if (room == null || !room.HasCard())
             yield break;
 
-        if (!handManager.HasSpace)
-        {
-            Log("Hand is full.");
-            yield break;
-        }
-
         isBusy = true;
         RefreshSubmitButtonState();
         GuestCard roomCard = room.CurrentCard;
@@ -587,7 +573,6 @@ public class GameManager : MonoBehaviour
             handManager.GetHandContainer();
 
         card.transform.SetParent(handParent, true);
-        card.transform.localScale = Vector3.one;
 
         if (insertionIndex < 0)
             insertionIndex = handManager.CurrentHandCount;
@@ -771,7 +756,7 @@ public class GameManager : MonoBehaviour
         card.SetInRoom(targetRoom);
         card.transform.SetAsLastSibling();
 
-        if (guestQueue.Count > 0 && handManager.HasSpace && guestCardPrefab != null)
+        if (guestQueue.Count > 0 && handManager.CanAutoRefill && guestCardPrefab != null)
             yield return StartCoroutine(DrawQueuedCards(drawAmountPerRefill));
     }
 
@@ -925,20 +910,6 @@ public class GameManager : MonoBehaviour
         }
 
         return count;
-    }
-
-    // Helper method to find the highest floor index among all room slots that can accept guests.
-    public int GetTopFloorIndex() 
-    {
-        int topFloor = 1;
-
-        for (int i = 0; i < roomSlots.Count; i++)
-        {
-            if (roomSlots[i].CanAcceptGuest && roomSlots[i].FloorIndex > topFloor)
-                topFloor = roomSlots[i].FloorIndex;
-        }
-
-        return topFloor;
     }
 
     public List<RoomSlot> GetNoiseAdjacentRooms(RoomSlot room)
@@ -1098,7 +1069,7 @@ public class GameManager : MonoBehaviour
     internal bool IsValidCardDrop(GuestCard card, RoomSlot room, bool droppedOnHand)
     {
         if (droppedOnHand)
-            return card.CurrentLocationType == CardLocationType.Hand || handManager.HasSpace;
+            return true;
 
         return room != null && room.CanAcceptGuest && room != card.CurrentRoom && roomSlots.Contains(room);
     }
@@ -1137,19 +1108,6 @@ public class GameManager : MonoBehaviour
             if (card.CurrentLocationType == CardLocationType.Room &&
                 card.CurrentRoom != null)
             {
-                if (!handManager.HasSpace)
-                {
-                    Log("Hand is full.");
-
-                    yield return StartCoroutine(
-                        ReturnDraggedCardToCurrentLocation(card)
-                    );
-
-                    isBusy = false;
-                    RefreshSubmitButtonState();
-                    yield break;
-                }
-
                 RoomSlot previousRoom = card.CurrentRoom;
                 previousRoom.ClearCard();
 

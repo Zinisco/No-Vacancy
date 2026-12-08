@@ -4173,8 +4173,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandManager
   handContainer: {fileID: 48595272}
+  submitButton: {fileID: 1108336750}
   previewGapExtra: 60
-  baseMaxHandSize: 8
+  refillThreshold: 8
   cardSpacing: 120
   maxFanRotation: 2
   curveHeight: 1
@@ -5169,7 +5170,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 8}
   m_SizeDelta: {x: 720, y: 960}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1328885070
@@ -7098,9 +7099,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelProgressManager
   gameplaySceneName: GameScene
-  chapters:
-  - {fileID: 11400000, guid: 8ee49c5fe9240f8409c6c7873493a762, type: 2}
-  - {fileID: 11400000, guid: 14042a119c65946498d06fbb48e3f665, type: 2}
+  chapterCatalog: {fileID: 11400000, guid: de72aca591b94c8da0da1a9702804e7d, type: 2}
 --- !u!4 &2068752060
 Transform:
   m_ObjectHideFlags: 0

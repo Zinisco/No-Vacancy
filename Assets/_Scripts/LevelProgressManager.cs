@@ -11,7 +11,11 @@ public class LevelProgressManager : MonoBehaviour
     public bool ShouldPlayIntroDialogue { get; private set; }
 
     [SerializeField] private string gameplaySceneName = "Game";
-    [SerializeField] private List<ChapterConfig> chapters = new();
+    [SerializeField] private ChapterCatalog chapterCatalog;
+
+    private IReadOnlyList<ChapterConfig> Chapters => chapterCatalog != null
+        ? chapterCatalog.Chapters
+        : System.Array.Empty<ChapterConfig>();
 
     private const string HighestUnlockedKey = "HighestUnlockedLevel";
     private const string StarKeyPrefix = "LevelStars_";
@@ -22,6 +26,8 @@ public class LevelProgressManager : MonoBehaviour
     private int currentLevelIndex;
     private int currentPuzzleSeed;
     private bool isPlaytest;
+    // Tests use a temporary key namespace. Normal play uses the existing keys.
+    private string campaignSavePrefix = "";
     private readonly Dictionary<int, int> playtestStars = new();
     private int highestUnlockedPlaytestLevel;
 
@@ -55,8 +61,8 @@ public class LevelProgressManager : MonoBehaviour
 
     public void ContinueGame()
     {
-        int savedLevel = PlayerPrefs.GetInt(CurrentLevelKey, 0);
-        int savedSeed = PlayerPrefs.GetInt(PuzzleSeedKey, 0);
+        int savedLevel = PlayerPrefs.GetInt(campaignSavePrefix + CurrentLevelKey, 0);
+        int savedSeed = PlayerPrefs.GetInt(campaignSavePrefix + PuzzleSeedKey, 0);
         bool validSavedLevel = savedLevel >= 0 && savedLevel < GetTotalLevelCount();
         LoadLevelAtFlatIndex(validSavedLevel ? savedLevel : 0, savedSeed == 0 ? CreateNewSeed() : savedSeed,
             playIntro: false, saveProgress: savedSeed == 0 || !validSavedLevel);
@@ -83,8 +89,8 @@ public class LevelProgressManager : MonoBehaviour
         {
             playtestStars.TryGetValue(flatIndex, out int bestStars);
             playtestStars[flatIndex] = Mathf.Max(bestStars, starsEarned);
-            highestUnlockedPlaytestLevel = Mathf.Max(
-                highestUnlockedPlaytestLevel, Mathf.Min(flatIndex + 1, GetTotalLevelCount() - 1));
+            int lastLevelInChapter = flatIndex - currentLevelIndex + Chapters[currentChapterIndex].levelCount - 1;
+            highestUnlockedPlaytestLevel = Mathf.Max(highestUnlockedPlaytestLevel, Mathf.Min(flatIndex + 1, lastLevelInChapter));
             return;
         }
 
@@ -96,7 +102,8 @@ public class LevelProgressManager : MonoBehaviour
     {
         int nextFlatIndex = GetCurrentFlatLevelIndex() + 1;
 
-        if (nextFlatIndex >= GetTotalLevelCount())
+        if (nextFlatIndex >= GetTotalLevelCount() ||
+            (isPlaytest && currentLevelIndex + 1 >= Chapters[currentChapterIndex].levelCount))
         {
             Debug.Log("All story levels completed!");
             return;
@@ -107,9 +114,9 @@ public class LevelProgressManager : MonoBehaviour
 
     private void LoadLevelAtFlatIndex(int flatIndex, int seed, bool playIntro, bool saveProgress)
     {
-        for (int chapterIndex = 0; chapterIndex < chapters.Count; chapterIndex++)
+        for (int chapterIndex = 0; chapterIndex < Chapters.Count; chapterIndex++)
         {
-            int levelCount = chapters[chapterIndex] != null ? Mathf.Max(0, chapters[chapterIndex].levelCount) : 0;
+            int levelCount = Chapters[chapterIndex] != null ? Mathf.Max(0, Chapters[chapterIndex].levelCount) : 0;
             if (flatIndex < levelCount)
             {
                 LoadGeneratedLevel(chapterIndex, flatIndex, seed, playIntro, saveProgress);
@@ -124,13 +131,13 @@ public class LevelProgressManager : MonoBehaviour
 
     private void LoadGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro, bool saveProgress)
     {
-        if (chapterIndex < 0 || chapterIndex >= chapters.Count || chapters[chapterIndex] == null)
+        if (chapterIndex < 0 || chapterIndex >= Chapters.Count || Chapters[chapterIndex] == null)
         {
             Debug.LogError("No chapter is configured for this progression entry.");
             return;
         }
 
-        ChapterConfig chapter = chapters[chapterIndex];
+        ChapterConfig chapter = Chapters[chapterIndex];
         LevelGeneratorSettings settings = CreateSettingsForCurrentLevel(chapter, chapterIndex, levelIndex);
         if (settings == null)
             return;
@@ -275,7 +282,7 @@ public class LevelProgressManager : MonoBehaviour
         // earlier levels in the current chapter.
         for (int c = 0; c <= chapterIndex; c++)
         {
-            ChapterConfig sourceChapter = chapters[c];
+            ChapterConfig sourceChapter = Chapters[c];
 
             if (sourceChapter == null)
                 continue;
@@ -309,10 +316,10 @@ public class LevelProgressManager : MonoBehaviour
             return;
 
         PlayerPrefs.SetInt(
-            CurrentLevelKey, GetCurrentFlatLevelIndex());
+            campaignSavePrefix + CurrentLevelKey, GetCurrentFlatLevelIndex());
 
         PlayerPrefs.SetInt(
-            PuzzleSeedKey, currentPuzzleSeed);
+            campaignSavePrefix + PuzzleSeedKey, currentPuzzleSeed);
 
         PlayerPrefs.Save();
     }
@@ -321,7 +328,7 @@ public class LevelProgressManager : MonoBehaviour
     {
         int count = 0;
 
-        foreach (ChapterConfig chapter in chapters)
+        foreach (ChapterConfig chapter in Chapters)
         {
             if (chapter != null)
                 count += Mathf.Max(0, chapter.levelCount);
@@ -336,8 +343,8 @@ public class LevelProgressManager : MonoBehaviour
 
         for (int c = 0; c < currentChapterIndex; c++)
         {
-            if (chapters[c] != null)
-                index += Mathf.Max(0, chapters[c].levelCount);
+            if (Chapters[c] != null)
+                index += Mathf.Max(0, Chapters[c].levelCount);
         }
 
         return index + currentLevelIndex;
@@ -346,12 +353,12 @@ public class LevelProgressManager : MonoBehaviour
     private void SaveBestStars(int levelIndex, int starsEarned)
     {
         int currentBest = PlayerPrefs.GetInt(
-            StarKeyPrefix + levelIndex, 0);
+            campaignSavePrefix + StarKeyPrefix + levelIndex, 0);
 
         if (starsEarned > currentBest)
         {
             PlayerPrefs.SetInt(
-                StarKeyPrefix + levelIndex, starsEarned);
+                campaignSavePrefix + StarKeyPrefix + levelIndex, starsEarned);
 
             PlayerPrefs.Save();
         }
@@ -370,12 +377,12 @@ public class LevelProgressManager : MonoBehaviour
             return;
 
         int highestUnlocked = PlayerPrefs.GetInt(
-            HighestUnlockedKey, 0);
+            campaignSavePrefix + HighestUnlockedKey, 0);
 
         if (nextLevel > highestUnlocked)
         {
             PlayerPrefs.SetInt(
-                HighestUnlockedKey, nextLevel);
+                campaignSavePrefix + HighestUnlockedKey, nextLevel);
 
             PlayerPrefs.Save();
         }
@@ -383,19 +390,16 @@ public class LevelProgressManager : MonoBehaviour
 
     public void StartTestLevel(ChapterConfig chapter, int levelNumber, bool skipIntro)
     {
-        if (chapter == null)
+        int chapterIndex = chapterCatalog != null && chapter != null ? chapterCatalog.IndexOf(chapter) : -1;
+        if (chapterIndex < 0 || chapter.levelCount <= 0)
         {
-            Debug.LogError("No test chapter assigned.");
+            Debug.LogError("Select a playable Test Chapter from the shared chapter catalog.");
             return;
         }
 
         isPlaytest = true;
-        chapters.Clear();
-        chapters.Add(chapter);
-        gameplaySceneName = SceneManager.GetActiveScene().name;
-
-        int levelIndex = Mathf.Clamp(levelNumber - 1, 0, Mathf.Max(0, chapter.levelCount - 1));
-        LoadLevelAtFlatIndex(levelIndex, CreateNewSeed(), playIntro: !skipIntro, saveProgress: false);
+        int levelIndex = Mathf.Clamp(levelNumber - 1, 0, chapter.levelCount - 1);
+        LoadGeneratedLevel(chapterIndex, levelIndex, CreateNewSeed(), playIntro: !skipIntro, saveProgress: false);
     }
 
     private void ApplyUnlocks(

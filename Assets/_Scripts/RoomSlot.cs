@@ -59,6 +59,9 @@ public class RoomSlot : MonoBehaviour,
 
     // Where the guest card should sit when placed in this room.
     [SerializeField] private Transform cardAnchor;
+    [SerializeField] private bool compactGuestPresentation;
+
+    internal bool UsesCompactGuestPresentation => compactGuestPresentation;
 
     // Button reference, currently not used much, but useful if needed later.
     [SerializeField] private Button button;
@@ -275,8 +278,8 @@ public class RoomSlot : MonoBehaviour,
     public bool IsAdjacentTo(RoomSlot other) =>
         other != null && PuzzleRules.AreAdjacent(floorIndex, columnIndex, other.floorIndex, other.columnIndex);
 
-    public bool MatchesFloorPreference(FloorPreference preference, int topFloor) =>
-        PuzzleRules.MatchesFloor(floorIndex, preference, topFloor);
+    public bool MatchesFloorPreference(FloorPreference preference) =>
+        PuzzleRules.MatchesFloor(floorIndex, preference);
 
     public bool IsNoiseAdjacentTo(RoomSlot other) =>
         other != null && PuzzleRules.AreNoiseAdjacent(floorIndex, columnIndex, other.floorIndex, other.columnIndex);
@@ -299,9 +302,8 @@ public class RoomSlot : MonoBehaviour,
             return;
 
         // Create one icon for each room trait.
-        for (int i = 0; i < traits.Count; i++)
+        foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
         {
-            RoomTrait trait = traits[i];
 
             // Spawn the icon prefab inside the icon container.
             GameObject iconObj = Instantiate(traitIconPrefab, traitIconContainer);

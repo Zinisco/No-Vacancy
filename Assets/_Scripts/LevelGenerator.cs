@@ -257,7 +257,6 @@ public static class LevelGenerator
         List<string> shuffledNames = new(settings.possibleGuestNames);
         Shuffle(shuffledNames);
 
-        int topFloor = LevelValidator.GetTopFloorIndex(actualRooms);
         for (int i = 0; i < guestsToGenerate; i++)
         {
             GeneratedRoomData sourceRoom = sourceRooms[i];
@@ -267,14 +266,14 @@ public static class LevelGenerator
                 guestName = i < shuffledNames.Count ? shuffledNames[i] : $"Guest {i + 1}",
                 preferredFloorPreferences =
                     settings.ruleset != null && settings.ruleset.allowFloorPreferences
-                        ? GenerateGuestFloorPreferences(sourceRoom, topFloor)
+                        ? GenerateGuestFloorPreferences(sourceRoom)
                         : new List<FloorPreference>()
             };
 
             if (settings.ruleset != null)
                 ApplyRulesetExtras(settings, guest, guests, sourceRooms, i);
 
-            guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest, topFloor);
+            guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest);
             guests.Add(guest);
         }
 
@@ -288,7 +287,7 @@ public static class LevelGenerator
 
     private static List<RoomTrait> GenerateGuestPreferencesFromRoom(
         LevelGeneratorSettings settings, GeneratedRoomData sourceRoom, List<GeneratedRoomData> rooms,
-        GeneratedGuestData guest, int topFloor)
+        GeneratedGuestData guest)
     {
         List<RoomTrait> eligible = sourceRoom.traits.FindAll(CanBeGuestPreference);
         int maxCount = Mathf.Min(settings.maxPreferencesPerGuest, eligible.Count);
@@ -301,7 +300,7 @@ public static class LevelGenerator
         guest.preferredTraits = preferences;
         foreach (GeneratedRoomData room in rooms)
         {
-            if (room != sourceRoom && PuzzleRules.RoomMatchesGuest(room, guest, topFloor))
+            if (room != sourceRoom && PuzzleRules.RoomMatchesGuest(room, guest))
                 return preferences;
         }
 
@@ -309,7 +308,7 @@ public static class LevelGenerator
         var sharedOptions = new List<List<RoomTrait>>();
         foreach (GeneratedRoomData room in rooms)
         {
-            if (room == sourceRoom || !PuzzleRules.RoomMatchesGuest(room, guest, topFloor))
+            if (room == sourceRoom || !PuzzleRules.RoomMatchesGuest(room, guest))
                 continue;
 
             List<RoomTrait> shared = eligible.FindAll(room.traits.Contains);
@@ -324,7 +323,7 @@ public static class LevelGenerator
         return chosen.GetRange(0, count);
     }
 
-    private static List<FloorPreference> GenerateGuestFloorPreferences(GeneratedRoomData sourceRoom, int topFloor)
+    private static List<FloorPreference> GenerateGuestFloorPreferences(GeneratedRoomData sourceRoom)
     {
         List<FloorPreference> result = new();
         List<FloorPreference> possible = new();
@@ -335,7 +334,7 @@ public static class LevelGenerator
         if (sourceRoom.floorIndex == 2)
             possible.Add(FloorPreference.SecondFloor);
 
-        if (topFloor >= 3 && sourceRoom.floorIndex == topFloor)
+        if (PuzzleRules.MatchesFloor(sourceRoom.floorIndex, FloorPreference.ThirdFloor))
             possible.Add(FloorPreference.ThirdFloor);
 
         // Optional: randomly give 0 or 1 floor preferences.

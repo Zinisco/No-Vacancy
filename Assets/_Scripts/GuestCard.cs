@@ -59,7 +59,43 @@ public class GuestCard : MonoBehaviour,
     [Header("Main Guest Icons")]
     [SerializeField] private Transform guestIconContainer;
     [SerializeField] private GameObject guestIconPrefab;
-    [SerializeField] private int maxGuestIcons = 4;
+    [SerializeField] private RectTransform interactionIconContainer;
+
+    [SerializeField] private RectTransform cardArtwork;
+
+    private const float PreferenceIconSize = 26f;
+    private const float RoomIconSize = 30f;
+    private Outline handBorder;
+    private RectPose handArtworkPose;
+    private RectPose handPreferencePose;
+    private RectPose handInteractionPose;
+    private RectPose handNamePose;
+    private Vector4 handNameMargin;
+    private float handNameFontSize;
+
+    private readonly struct RectPose
+    {
+        private readonly Vector2 anchorMin;
+        private readonly Vector2 anchorMax;
+        public Vector2 Size { get; }
+        private readonly Vector2 position;
+
+        public RectPose(RectTransform rect)
+        {
+            anchorMin = rect.anchorMin;
+            anchorMax = rect.anchorMax;
+            Size = rect.sizeDelta;
+            position = rect.anchoredPosition;
+        }
+
+        public void Apply(RectTransform rect)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.sizeDelta = Size;
+            rect.anchoredPosition = position;
+        }
+    }
 
     [SerializeField] private RoomTraitIconDatabase traitIconDatabase;
     [SerializeField] private GuestBehaviorIconDatabase behaviorIconDatabase;
@@ -95,6 +131,8 @@ public class GuestCard : MonoBehaviour,
 
     [Header("Satisfaction Emote")]
     [SerializeField] private GuestEmoteUI emoteUI;
+    private Vector2 defaultEmotePosition;
+    private static readonly Vector2 CompactEmotePosition = new(80f, 39f);
 
     [Header("Hand Dragging")]
     [SerializeField] private HandDropZone handDropZone;
@@ -161,6 +199,10 @@ public class GuestCard : MonoBehaviour,
   
 
     private Canvas rootCanvas;
+    private Canvas handArtworkCanvas;
+    private GraphicRaycaster handArtworkRaycaster;
+    private Image handPointerTarget;
+    private bool denseHandInput;
     private CanvasGroup canvasGroup;
     private Transform dragOriginalParent;
     private Vector3 dragOriginalPosition;
@@ -179,10 +221,13 @@ public class GuestCard : MonoBehaviour,
     {
         // Cache this card's root RectTransform.
         rootRect = transform as RectTransform;
+        if (emoteUI != null && emoteUI.transform is RectTransform emoteRect)
+            defaultEmotePosition = emoteRect.anchoredPosition;
 
         // If a visualRoot was assigned, use it.
         // Otherwise, use the whole card as the visual.
         visualRect = visualRoot != null ? visualRoot : rootRect;
+        CacheHandPresentation();
 
         // Set default target values.
         targetVisualOffset = Vector2.zero;
@@ -319,6 +364,7 @@ public class GuestCard : MonoBehaviour,
     {
         CurrentLocationType = CardLocationType.Hand;
         CurrentRoom = null;
+        ApplyLocationPresentation();
 
         if (emoteUI != null)
             emoteUI.Hide();
@@ -327,8 +373,10 @@ public class GuestCard : MonoBehaviour,
     // Marks this card as being inside a room.
     public void SetInRoom(RoomSlot room)
     {
+        SetDenseHandInput(false);
         CurrentLocationType = CardLocationType.Room;
         CurrentRoom = room;
+        ApplyLocationPresentation();
 
         isHovered = false;
         isSelected = false;
@@ -337,6 +385,120 @@ public class GuestCard : MonoBehaviour,
         RefreshVisualTargets(true);
 
         transform.localScale = Vector3.one;
+    }
+
+    private bool UsesRoomPresentation => CurrentRoom != null && CurrentRoom.UsesCompactGuestPresentation;
+
+    private void CacheHandPresentation()
+    {
+        if (cardArtwork == null)
+            return;
+
+        handArtworkPose = new RectPose(cardArtwork);
+        handPreferencePose = new RectPose((RectTransform)guestIconContainer);
+        handInteractionPose = new RectPose(interactionIconContainer);
+        handNamePose = new RectPose(nameText.rectTransform);
+        handNameMargin = nameText.margin;
+        handNameFontSize = nameText.fontSize;
+
+        handBorder = cardArtwork.gameObject.AddComponent<Outline>();
+        handBorder.effectColor = new Color(0.18f, 0.27f, 0.38f, 0.65f);
+        handBorder.effectDistance = new Vector2(1f, -1f);
+    }
+
+    private void ApplyLocationPresentation()
+    {
+        UpdateEmotePosition();
+        if (cardArtwork == null)
+            return;
+
+        bool compact = UsesRoomPresentation;
+        var preferenceRow = (RectTransform)guestIconContainer;
+        if (compact)
+        {
+            cardArtwork.sizeDelta = new Vector2(166f, 140f);
+            preferenceRow.sizeDelta = new Vector2(140f, 34f);
+            preferenceRow.anchoredPosition = Vector2.zero;
+            interactionIconContainer.sizeDelta = new Vector2(146f, 34f);
+            interactionIconContainer.anchoredPosition = new Vector2(0f, -37f);
+            RectTransform name = nameText.rectTransform;
+            name.anchorMin = name.anchorMax = new Vector2(0.5f, 0.5f);
+            name.sizeDelta = new Vector2(98f, 26f);
+            name.anchoredPosition = new Vector2(-31f, 46f);
+            nameText.margin = Vector4.zero;
+            nameText.fontSize = 24f;
+        }
+        else
+        {
+            handArtworkPose.Apply(cardArtwork);
+            handPreferencePose.Apply(preferenceRow);
+            handInteractionPose.Apply(interactionIconContainer);
+            handNamePose.Apply(nameText.rectTransform);
+            nameText.margin = handNameMargin;
+            nameText.fontSize = handNameFontSize;
+        }
+
+        handBorder.enabled = !compact;
+        ResizeIcons(preferenceRow);
+        ResizeIcons(interactionIconContainer);
+        UpdateFloorIconPositions();
+    }
+
+    private void ResizeIcons(RectTransform row)
+    {
+        foreach (RectTransform icon in row)
+            icon.sizeDelta = Vector2.one * (UsesRoomPresentation ? RoomIconSize : PreferenceIconSize);
+    }
+
+    private void UpdateFloorIconPositions()
+    {
+        if (floorPreferenceIconContainer == null ||
+            floorPreferenceIconPrefab == null || !(floorPreferenceIconPrefab.transform is RectTransform template))
+            return;
+
+        foreach (RectTransform icon in floorPreferenceIconContainer)
+        {
+            if (icon != template)
+                icon.anchoredPosition = UsesRoomPresentation ? new Vector2(38f, 46f) : template.anchoredPosition;
+        }
+    }
+
+    private void UpdateEmotePosition()
+    {
+        if (emoteUI != null && emoteUI.transform is RectTransform emoteRect)
+            emoteRect.anchoredPosition = CurrentRoom != null && CurrentRoom.UsesCompactGuestPresentation
+                ? CompactEmotePosition
+                : defaultEmotePosition;
+    }
+
+    public float GetFocusedHandWidth(float fanAngle)
+    {
+        Vector2 size = cardArtwork != null ? handArtworkPose.Size : rootRect.rect.size;
+        float angle = Mathf.Abs(fanAngle) * Mathf.Deg2Rad;
+        float width = (size.x + 2f) * Mathf.Cos(angle) + (size.y + 2f) * Mathf.Sin(angle);
+        return width * selectedScale * hoverScale + 2f * (selectedRise + hoverRise) * Mathf.Sin(angle);
+    }
+
+    // Keep the pointer footprint in the normal sibling order while lifting the artwork.
+    public void SetDenseHandInput(bool dense)
+    {
+        if (denseHandInput == dense || visualRect == rootRect)
+            return;
+
+        if (handArtworkCanvas == null)
+        {
+            handArtworkCanvas = visualRect.gameObject.AddComponent<Canvas>();
+            handArtworkRaycaster = visualRect.gameObject.AddComponent<GraphicRaycaster>();
+            handPointerTarget = GetComponent<Image>();
+            handPointerTarget.color = Color.clear;
+            Vector2 padding = (rootRect.rect.size - handArtworkPose.Size) * 0.5f;
+            handPointerTarget.raycastPadding = new Vector4(padding.x, padding.y, padding.x, padding.y);
+        }
+
+        denseHandInput = dense;
+        handArtworkRaycaster.enabled = !dense;
+        handPointerTarget.enabled = dense;
+        RefreshVisualTargets(false);
     }
 
     // Called when the mouse enters the card.
@@ -360,6 +522,17 @@ public class GuestCard : MonoBehaviour,
     // Recalculates how high and large the card should visually be.
     private void RefreshVisualTargets(bool instant)
     {
+        if (handArtworkCanvas != null)
+        {
+            bool lift = denseHandInput && (isHovered || isSelected) && !isDragging;
+            handArtworkCanvas.overrideSorting = lift;
+            if (lift)
+            {
+                handArtworkCanvas.sortingLayerID = rootCanvas.sortingLayerID;
+                handArtworkCanvas.sortingOrder = rootCanvas.sortingOrder + (isHovered ? 2 : 1);
+            }
+        }
+
         float rise = 0f;
         float scale = 1f;
 
@@ -373,8 +546,9 @@ public class GuestCard : MonoBehaviour,
         // Selection makes the card rise more and grow more.
         if (isSelected)
         {
-            rise += selectedRise;
-            scale *= selectedScale;
+            bool compactRoom = CurrentRoom != null && CurrentRoom.UsesCompactGuestPresentation;
+            rise += compactRoom ? 2f : selectedRise;
+            scale *= compactRoom ? 1.02f : selectedScale;
         }
 
         targetVisualOffset = new Vector2(0f, rise);
@@ -447,9 +621,8 @@ public class GuestCard : MonoBehaviour,
         if (room == null)
             return false;
 
-        int topFloor = gameManager != null ? gameManager.GetTopFloorIndex() : 1;
         return PuzzleRules.RoomMatchesGuest(room.Traits, room.FloorIndex, preferredTraits,
-            preferredFloorPreferences, requirements, topFloor) && MatchesAdjacencyPreferences(room);
+            preferredFloorPreferences, requirements) && MatchesAdjacencyPreferences(room);
     }
 
     // Replaces this guest's preferred room traits.
@@ -476,46 +649,71 @@ public class GuestCard : MonoBehaviour,
 
     private void RefreshMainGuestIcons()
     {
-        if (guestIconContainer == null || guestIconPrefab == null)
+        if (guestIconContainer == null || interactionIconContainer == null || guestIconPrefab == null)
             return;
 
-        for (int i = guestIconContainer.childCount - 1; i >= 0; i--)
-            Destroy(guestIconContainer.GetChild(i).gameObject);
+        ClearIcons(guestIconContainer);
+        ClearIcons(interactionIconContainer);
 
-        int added = 0;
+        foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(preferredTraits))
+            AddGuestIcon(guestIconContainer, traitIconDatabase?.GetIcon(trait), RoomTraitUtility.GetDisplayName(trait));
 
-        for (int i = 0; i < preferredTraits.Count && added < maxGuestIcons; i++)
+        foreach (GuestBehaviorTrait behavior in behaviorTraits)
+            AddGuestIcon(interactionIconContainer, behaviorIconDatabase?.GetIcon(behavior), GuestBehaviorTraitUtility.GetDisplayName(behavior));
+
+        foreach (GuestRequirement requirement in requirements)
+            AddGuestIcon(interactionIconContainer, requirementIconDatabase?.GetIcon(requirement), GuestRequirementUtility.GetDisplayName(requirement));
+
+        foreach (GuestAdjacencyPreference preference in adjacencyPreferences)
+            AddGuestIcon(interactionIconContainer, adjacencyIconDatabase?.GetIcon(preference.type),
+                GuestAdjacencyPreferenceUtility.GetDisplayName(preference));
+
+        interactionIconContainer.gameObject.SetActive(
+            behaviorTraits.Count + requirements.Count + adjacencyPreferences.Count > 0);
+    }
+
+    private static void ClearIcons(Transform container, GameObject template = null)
+    {
+        for (int i = container.childCount - 1; i >= 0; i--)
         {
-            AddGuestIcon(traitIconDatabase.GetIcon(preferredTraits[i]));
-            added++;
-        }
-
-        for (int i = 0; i < behaviorTraits.Count && added < maxGuestIcons; i++)
-        {
-            AddGuestIcon(behaviorIconDatabase.GetIcon(behaviorTraits[i]));
-            added++;
-        }
-
-        for (int i = 0; i < requirements.Count && added < maxGuestIcons; i++)
-        {
-            AddGuestIcon(requirementIconDatabase.GetIcon(requirements[i]));
-            added++;
-        }
-
-        for (int i = 0; i < adjacencyPreferences.Count && added < maxGuestIcons; i++)
-        {
-            AddGuestIcon(adjacencyIconDatabase.GetIcon(adjacencyPreferences[i].type));
-            added++;
+            GameObject child = container.GetChild(i).gameObject;
+            child.SetActive(false);
+            if (child != template)
+                Destroy(child);
         }
     }
 
-    private void AddGuestIcon(Sprite sprite)
+    private void AddGuestIcon(Transform row, Sprite sprite, string label)
     {
-        GameObject iconObj = Instantiate(guestIconPrefab, guestIconContainer);
-
-        TraitIconUI iconUI = iconObj.GetComponent<TraitIconUI>();
-        if (iconUI != null)
+        GameObject icon = Instantiate(guestIconPrefab, row);
+        ((RectTransform)icon.transform).sizeDelta = Vector2.one * (UsesRoomPresentation ? RoomIconSize : PreferenceIconSize);
+        if (icon.TryGetComponent(out TraitIconUI iconUI))
             iconUI.SetSprite(sprite);
+
+        if (sprite == null)
+            AddIconFallback((RectTransform)icon.transform, label);
+    }
+
+    private void AddIconFallback(RectTransform parent, string label)
+    {
+        var fallback = new GameObject("Icon Label", typeof(RectTransform));
+        fallback.transform.SetParent(parent, false);
+        var text = fallback.AddComponent<TextMeshProUGUI>();
+        if (nameText != null && nameText.font != null)
+            text.font = nameText.font;
+
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        text.text = label;
+        text.color = Color.black;
+        text.alignment = TextAlignmentOptions.Center;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 7;
+        text.fontSizeMax = 12;
+        text.overflowMode = TextOverflowModes.Ellipsis;
+        text.raycastTarget = false;
     }
 
     // Instantly moves the card to its current target hand position.
@@ -645,11 +843,7 @@ public class GuestCard : MonoBehaviour,
         if (floorPreferenceIconContainer == null || floorPreferenceIconPrefab == null || floorPreferenceIconDatabase == null)
             return;
 
-        // Clear old icons first.
-        for (int i = floorPreferenceIconContainer.childCount - 1; i >= 0; i--)
-        {
-            Destroy(floorPreferenceIconContainer.GetChild(i).gameObject);
-        }
+        ClearIcons(floorPreferenceIconContainer, floorPreferenceIconPrefab);
 
         // Spawn one icon for each floor preference.
         for (int i = 0; i < preferredFloorPreferences.Count; i++)
@@ -657,8 +851,11 @@ public class GuestCard : MonoBehaviour,
 
             FloorPreference preference = preferredFloorPreferences[i];
             GameObject iconObj = Instantiate(floorPreferenceIconPrefab, floorPreferenceIconContainer);
+            iconObj.SetActive(true);
 
             Sprite iconSprite = floorPreferenceIconDatabase.GetIcon(preference);
+            if (iconSprite == null)
+                AddIconFallback((RectTransform)iconObj.transform, FloorPreferenceUtility.GetDisplayName(preference));
 
             TraitIconUI iconUI = iconObj.GetComponent<TraitIconUI>();
             if (iconUI != null)
@@ -675,6 +872,8 @@ public class GuestCard : MonoBehaviour,
                 }
             }
         }
+
+        UpdateFloorIconPositions();
     }
 
     public void OnBeginDrag(PointerEventData eventData)

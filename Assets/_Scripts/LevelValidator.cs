@@ -30,16 +30,16 @@ public static class LevelValidator
             return 0;
 
         List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-        return GetCompatibleRoomIndices(rooms, guest, GetTopFloorIndex(rooms)).Count;
+        return GetCompatibleRoomIndices(rooms, guest).Count;
     }
 
     private static List<int> GetCompatibleRoomIndices(
-        List<GeneratedRoomData> rooms, GeneratedGuestData guest, int topFloor)
+        List<GeneratedRoomData> rooms, GeneratedGuestData guest)
     {
         var candidates = new List<int>();
         for (int roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
         {
-            if (PuzzleRules.RoomMatchesGuest(rooms[roomIndex], guest, topFloor))
+            if (PuzzleRules.RoomMatchesGuest(rooms[roomIndex], guest))
                 candidates.Add(roomIndex);
         }
 
@@ -58,7 +58,6 @@ public static class LevelValidator
                 return null;
         }
 
-        int topFloor = GetTopFloorIndex(rooms);
         var candidates = new List<int>[guests.Count];
         for (int guestIndex = 0; guestIndex < guests.Count; guestIndex++)
         {
@@ -66,7 +65,7 @@ public static class LevelValidator
             if (guest == null || RoomTraitRules.HasAnyConflict(guest.preferredTraits))
                 return null;
 
-            candidates[guestIndex] = GetCompatibleRoomIndices(rooms, guest, topFloor);
+            candidates[guestIndex] = GetCompatibleRoomIndices(rooms, guest);
             if (candidates[guestIndex].Count == 0)
                 return null;
         }
@@ -218,20 +217,6 @@ public static class LevelValidator
         return false;
     }
 
-    internal static int GetTopFloorIndex(List<GeneratedRoomData> rooms)
-    {
-        int topFloor = 1;
-
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            if (rooms[i].floorIndex > topFloor)
-                topFloor = rooms[i].floorIndex;
-        }
-
-        return topFloor;
-    }
-
-
     public static bool HasMeaningfulRequiredInteractions(
         List<GeneratedRoomData> slots,
         List<GeneratedGuestData> guests,
@@ -242,7 +227,6 @@ public static class LevelValidator
             return true;
 
         List<GeneratedRoomData> rooms = GetRoomSlots(slots);
-        int topFloor = GetTopFloorIndex(rooms);
 
         foreach (GuestInteractionType interaction in requiredInteractions)
         {
@@ -279,14 +263,14 @@ public static class LevelValidator
                     foreach (GeneratedRoomData roomA in rooms)
                     {
                         if (!PuzzleRules.RoomMatchesGuest(
-                            roomA, guests[a], topFloor))
+                            roomA, guests[a]))
                             continue;
 
                         foreach (GeneratedRoomData roomB in rooms)
                         {
                             if (roomA == roomB ||
                                 !PuzzleRules.RoomMatchesGuest(
-                                    roomB, guests[b], topFloor))
+                                    roomB, guests[b]))
                                 continue;
 
                             if (PuzzleRules.HasNeighborConflict(preference, guests[a], roomB, roomA))

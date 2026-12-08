@@ -1,5 +1,12 @@
+using System.Collections.Generic;
+using System.Linq;
+
 public static class RoomTraitUtility
 {
+    // Sort the view only. The assigned trait lists retain their original order.
+    public static IEnumerable<RoomTrait> InDisplayOrder(IReadOnlyList<RoomTrait> traits) =>
+        traits.OrderBy(trait => trait);
+
     public static string GetDisplayName(RoomTrait trait)
     {
         switch (trait)

@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 // HandManager controls:
 // - which cards are currently in the player's hand
-// - the maximum hand size
+// - the automatic refill threshold
 // - the curved fan layout of cards
 // - adding/removing cards from the hand
 public class HandManager : MonoBehaviour
@@ -13,14 +14,15 @@ public class HandManager : MonoBehaviour
     // The UI container that holds all guest cards in the hand.
     // Usually this is a RectTransform in your Canvas.
     [SerializeField] private RectTransform handContainer;
+    [SerializeField] private RectTransform submitButton;
 
     [Header("Drag Reordering")]
     [SerializeField] private float previewGapExtra = 50f;
 
     [Header("Settings")]
 
-    // The default maximum number of cards the player can hold.
-    [SerializeField] private int baseMaxHandSize = 10;
+    [FormerlySerializedAs("baseMaxHandSize")]
+    [SerializeField, Min(0)] private int refillThreshold = 8;
 
     [Header("Fan Layout")]
 
@@ -45,30 +47,12 @@ public class HandManager : MonoBehaviour
     private GuestCard previewDraggedCard;
     private int previewDropIndex = -1;
 
-    // The current hand size limit.
-    // This may change during gameplay.
-    private int currentMaxHandSize;
-
-    // Public read-only properties.
-    // Other scripts can check these values safely.
-
-    // Original/default hand size.
-    public int BaseMaxHandSize => baseMaxHandSize;
-
-    // Current hand size limit.
-    public int CurrentMaxHandSize => currentMaxHandSize;
-
-    // Number of cards currently in hand.
+    public int RefillThreshold => refillThreshold;
     public int CurrentHandCount => cardsInHand.Count;
-
-    // Returns true if there is room for another card.
-    public bool HasSpace => cardsInHand.Count < currentMaxHandSize;
+    public bool CanAutoRefill => CurrentHandCount < RefillThreshold;
 
     private void Awake()
     {
-        // Start with the default hand size.
-        currentMaxHandSize = baseMaxHandSize;
-
         // If we have a hand container assigned...
         if (handContainer != null)
         {
@@ -83,13 +67,6 @@ public class HandManager : MonoBehaviour
             Vector2 pos = handContainer.anchoredPosition;
             handContainer.anchoredPosition = new Vector2(0f, pos.y);
         }
-    }
-
-    // Changes the maximum hand size.
-    // Mathf.Max prevents the value from going below 0.
-    public void SetMaxHandSize(int newMax)
-    {
-        currentMaxHandSize = Mathf.Max(0, newMax);
     }
 
     // Adds a card to the player's hand.
@@ -205,22 +182,9 @@ public class HandManager : MonoBehaviour
         if (finalCardCount <= 1)
             return 0;
 
-        float totalWidth =
-            (finalCardCount - 1) * cardSpacing;
-
-        float firstSlotX =
-            -totalWidth * 0.5f;
-
-        // An insertion boundary sits halfway between slots.
-        float firstBoundaryX =
-            firstSlotX - cardSpacing * 0.5f;
-
-        float positionFromFirstBoundary =
-            localPoint.x - firstBoundaryX;
-
-        int insertionIndex = Mathf.FloorToInt(
-            positionFromFirstBoundary / cardSpacing
-        );
+        float spacing = GetCardSpacing(finalCardCount, draggedCard);
+        float firstSlotX = -(finalCardCount - 1) * spacing * 0.5f;
+        int insertionIndex = Mathf.RoundToInt((localPoint.x - firstSlotX) / spacing);
 
         return Mathf.Clamp(
             insertionIndex,
@@ -338,7 +302,8 @@ public class HandManager : MonoBehaviour
         if (count == 0)
             return;
 
-        float totalWidth = (count - 1) * cardSpacing;
+        float spacing = GetCardSpacing(count, cardsInHand[0]);
+        float totalWidth = (count - 1) * spacing;
         float startX = -totalWidth * 0.5f;
 
         for (int i = 0; i < count; i++)
@@ -353,7 +318,8 @@ public class HandManager : MonoBehaviour
                     ? 0.5f
                     : i / (float)(count - 1);
 
-            float x = startX + i * cardSpacing;
+            float x = startX + i * spacing;
+            card.SetDenseHandInput(spacing < cardSpacing);
 
             float centerOffset = normalized - 0.5f;
 
@@ -389,15 +355,6 @@ public class HandManager : MonoBehaviour
             remainingCards.Add(card);
         }
 
-        bool draggedCardAlreadyInHand =
-            cardsInHand.Contains(previewDraggedCard);
-
-        if (!draggedCardAlreadyInHand && !HasSpace)
-        {
-            RefreshNormalHandLayout(instant);
-            return;
-        }
-
         int finalCardCount =
             remainingCards.Count + 1;
 
@@ -410,14 +367,10 @@ public class HandManager : MonoBehaviour
             remainingCards.Count
         );
 
-        float normalTotalWidth =
-            (finalCardCount - 1) * cardSpacing;
-
-        float totalWidth =
-            normalTotalWidth + previewGapExtra;
-
-        float startX =
-            -totalWidth * 0.5f;
+        float spacing = GetCardSpacing(finalCardCount, previewDraggedCard);
+        float width = (finalCardCount - 1) * spacing;
+        float gap = finalCardCount <= 1 ? 0f : Mathf.Min(previewGapExtra, Mathf.Max(0f, GetCenterSpan(previewDraggedCard) - width));
+        float startX = -(width + gap) * 0.5f;
 
         for (int i = 0; i < remainingCards.Count; i++)
         {
@@ -431,18 +384,10 @@ public class HandManager : MonoBehaviour
                     ? i
                     : i + 1;
 
-            float x =
-                startX + visualIndex * cardSpacing;
-
-            // Push everything to the right of the opening farther right.
+            card.SetDenseHandInput(spacing < cardSpacing);
+            float x = startX + visualIndex * spacing;
             if (visualIndex > dropIndex)
-                x += previewGapExtra;
-
-            // Split the extra space around the gap.
-            if (visualIndex < dropIndex)
-                x -= previewGapExtra * 0.5f;
-            else if (visualIndex > dropIndex)
-                x += previewGapExtra * 0.5f;
+                x += gap;
 
             float normalized =
                 finalCardCount == 1
@@ -469,5 +414,25 @@ public class HandManager : MonoBehaviour
                 instant
             );
         }
+    }
+
+    private float GetCardSpacing(int count, GuestCard card)
+    {
+        return count <= 1 ? cardSpacing : Mathf.Min(cardSpacing, GetCenterSpan(card) / (count - 1));
+    }
+
+    private float GetCenterSpan(GuestCard card)
+    {
+        if (handContainer == null || card == null)
+            return float.PositiveInfinity;
+
+        float halfWidth = handContainer.rect.width * 0.5f;
+        if (submitButton != null)
+        {
+            Vector3 buttonEdge = submitButton.TransformPoint(submitButton.rect.xMin, 0f, 0f);
+            halfWidth = Mathf.Min(halfWidth, handContainer.InverseTransformPoint(buttonEdge).x - 8f);
+        }
+
+        return Mathf.Max(1f, 2f * halfWidth - card.GetFocusedHandWidth(maxFanRotation));
     }
 }

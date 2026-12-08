@@ -93,6 +93,8 @@ public class CardAnimationController : MonoBehaviour
 
         card.transform.SetParent(animParent, true);
         cardRect.position = startWorldPos;
+        Vector3 startScale = cardRect.localScale;
+        Vector3 targetScale = animParent.InverseTransformVector(targetParent.TransformVector(Vector3.one));
 
         float elapsed = 0f;
 
@@ -103,6 +105,7 @@ public class CardAnimationController : MonoBehaviour
             t = Mathf.SmoothStep(0f, 1f, t);
 
             cardRect.position = Vector3.Lerp(startWorldPos, endWorldPos, t);
+            cardRect.localScale = Vector3.Lerp(startScale, targetScale, t);
             yield return null;
         }
 
@@ -135,6 +138,7 @@ public class CardAnimationController : MonoBehaviour
 
         card.SetHandPoseLerpEnabled(false);
         card.SetRootPoseInstant(startAnchoredPos, startRotationZ);
+        Vector3 startScale = card.transform.localScale;
 
         float elapsed = 0f;
 
@@ -146,6 +150,7 @@ public class CardAnimationController : MonoBehaviour
 
             Vector2 pos = Vector2.Lerp(startAnchoredPos, overshootAnchoredPos, eased);
             float rot = Mathf.Lerp(startRotationZ, overshootRotationZ, eased);
+            card.transform.localScale = Vector3.Lerp(startScale, Vector3.one, eased);
 
             card.SetRootPoseInstant(pos, rot);
             yield return null;
@@ -167,6 +172,7 @@ public class CardAnimationController : MonoBehaviour
         }
 
         card.SetRootPoseInstant(finalAnchoredPos, finalRotationZ);
+        card.transform.localScale = Vector3.one;
         card.SetHandPoseLerpEnabled(true);
     }
 }

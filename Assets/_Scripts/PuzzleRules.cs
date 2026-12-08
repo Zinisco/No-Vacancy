@@ -11,20 +11,20 @@ internal enum NeighborConflict
 
 internal static class PuzzleRules
 {
-    internal static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest, int topFloor) =>
+    internal static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest) =>
         RoomMatchesGuest(room.traits, room.floorIndex, guest.preferredTraits,
-            guest.preferredFloorPreferences, guest.requirements, topFloor);
+            guest.preferredFloorPreferences, guest.requirements);
 
     internal static bool RoomMatchesGuest(
         IReadOnlyList<RoomTrait> traits, int floor, IReadOnlyList<RoomTrait> preferences,
-        IReadOnlyList<FloorPreference> floors, IReadOnlyList<GuestRequirement> requirements, int topFloor)
+        IReadOnlyList<FloorPreference> floors, IReadOnlyList<GuestRequirement> requirements)
     {
         for (int i = 0; i < preferences.Count; i++)
             if (!traits.Contains(preferences[i]))
                 return false;
 
         for (int i = 0; i < floors.Count; i++)
-            if (!MatchesFloor(floor, floors[i], topFloor))
+            if (!MatchesFloor(floor, floors[i]))
                 return false;
 
         for (int i = 0; i < requirements.Count; i++)
@@ -34,12 +34,12 @@ internal static class PuzzleRules
         return true;
     }
 
-    internal static bool MatchesFloor(int floor, FloorPreference preference, int topFloor) =>
+    internal static bool MatchesFloor(int floor, FloorPreference preference) =>
         preference switch
         {
             FloorPreference.FirstFloor => floor == 1,
             FloorPreference.SecondFloor => floor == 2,
-            FloorPreference.ThirdFloor => floor == topFloor,
+            FloorPreference.ThirdFloor => floor == 3,
             _ => false
         };
 
