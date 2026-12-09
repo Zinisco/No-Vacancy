@@ -11,6 +11,22 @@ internal enum NeighborConflict
 
 internal static class PuzzleRules
 {
+    // The input includes every guest room on the floor, including closed rooms.
+    internal static (T Left, T Right) StairEdges<T>(IEnumerable<T> floorRooms, Func<T, int> column)
+        where T : class
+    {
+        T left = null;
+        T right = null;
+        foreach (T room in floorRooms)
+        {
+            if (left == null || column(room) < column(left))
+                left = room;
+            if (right == null || column(room) > column(right))
+                right = room;
+        }
+        return (left, right);
+    }
+
     internal static bool RoomMatchesGuest(GeneratedRoomData room, GeneratedGuestData guest) =>
         RoomMatchesGuest(room.traits, room.floorIndex, guest.preferredTraits,
             guest.preferredFloorPreferences, guest.requirements);

@@ -108,7 +108,7 @@ public class TraitTooltipPanel : MonoBehaviour
 
         if (traits != null)
             foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
-                AddTraitRow(trait);
+                AddTraitRow(trait, guestPreference: true);
 
         if (floorPreferences != null)
             foreach (FloorPreference preference in floorPreferences)
@@ -238,12 +238,14 @@ public class TraitTooltipPanel : MonoBehaviour
             ResizeToContent(false);
     }
 
-    private void AddTraitRow(RoomTrait trait)
+    private void AddTraitRow(RoomTrait trait, bool guestPreference = false)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
         shownRows++;
         Sprite icon = traitIconDatabase != null ? traitIconDatabase.GetIcon(trait) : null;
-        string label = RoomTraitUtility.GetDisplayName(trait);
+        string label = trait == RoomTrait.NearStairs
+            ? (guestPreference ? "Prefers a room near the stairs." : "Near Stairs — Beside a staircase")
+            : RoomTraitUtility.GetDisplayName(trait);
         row.SetData(icon, label);
     }
 

@@ -214,6 +214,9 @@ public class PauseMenuController : MonoBehaviour
 
     public void TogglePauseGame()
     {
+        if (DialogueManager.BlocksGameInput)
+            return;
+
         isGamePaused = !isGamePaused;
 
         if (isGamePaused)

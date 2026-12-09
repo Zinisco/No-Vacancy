@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public static class LevelGenerator
@@ -81,6 +82,11 @@ public static class LevelGenerator
         }
 
         AssignRoomNumbersByElevatorPattern(floorSlots, floorNumber, elevatorColumn);
+        var edges = PuzzleRules.StairEdges(floorSlots.Where(slot => slot.slotType == SlotType.Room),
+            room => room.columnIndex);
+        edges.Left?.traits.Add(RoomTrait.NearStairs);
+        if (edges.Right != edges.Left)
+            edges.Right?.traits.Add(RoomTrait.NearStairs);
 
         for (int i = 0; i < floorSlots.Count; i++)
             slots.Add(floorSlots[i]);
@@ -100,7 +106,7 @@ public static class LevelGenerator
 
         foreach (RoomTrait trait in settings.ruleset.allowedTraits)
         {
-            if (trait == RoomTrait.NearElevator)
+            if (trait is RoomTrait.NearElevator or RoomTrait.NearStairs)
                 continue;
 
             if (trait == RoomTrait.Balcony && floorNumber < 2)
@@ -246,8 +252,12 @@ public static class LevelGenerator
                 actualRooms.Add(slots[i]);
         }
 
+        bool canRequestStairs = settings.ruleset?.allowedTraits?.Contains(RoomTrait.NearStairs) == true;
+        bool IsEligible(RoomTrait trait) => trait != RoomTrait.Dirty &&
+            (trait != RoomTrait.NearStairs || canRequestStairs);
+
         var sourceRooms = actualRooms.FindAll(room =>
-            room.traits.FindAll(CanBeGuestPreference).Count >= settings.minPreferencesPerGuest);
+            room.traits.FindAll(IsEligible).Count >= settings.minPreferencesPerGuest);
         if (settings.guestCount <= 0 || settings.guestCount > sourceRooms.Count)
             return guests;
 
@@ -273,7 +283,7 @@ public static class LevelGenerator
             if (settings.ruleset != null)
                 ApplyRulesetExtras(settings, guest, guests, sourceRooms, i);
 
-            guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest);
+            guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest, IsEligible);
             guests.Add(guest);
         }
 
@@ -287,9 +297,9 @@ public static class LevelGenerator
 
     private static List<RoomTrait> GenerateGuestPreferencesFromRoom(
         LevelGeneratorSettings settings, GeneratedRoomData sourceRoom, List<GeneratedRoomData> rooms,
-        GeneratedGuestData guest)
+        GeneratedGuestData guest, System.Predicate<RoomTrait> isEligible)
     {
-        List<RoomTrait> eligible = sourceRoom.traits.FindAll(CanBeGuestPreference);
+        List<RoomTrait> eligible = sourceRoom.traits.FindAll(isEligible);
         int maxCount = Mathf.Min(settings.maxPreferencesPerGuest, eligible.Count);
         int count = Random.Range(settings.minPreferencesPerGuest, maxCount + 1);
         Shuffle(eligible);
@@ -440,19 +450,6 @@ public static class LevelGenerator
             }
         }
     }
-
-    private static bool CanBeGuestPreference(RoomTrait trait)
-    {
-        switch (trait)
-        {
-            case RoomTrait.Dirty:
-                return false;
-
-            default:
-                return true;
-        }
-    }
-
 
     private static bool ApplyRequiredGuestInteractions(
         LevelGeneratorSettings settings, List<GeneratedGuestData> guests, List<GeneratedRoomData> sourceRooms)

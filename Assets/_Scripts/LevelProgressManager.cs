@@ -8,7 +8,7 @@ public class LevelProgressManager : MonoBehaviour
     public static LevelProgressManager Instance { get; private set; }
 
     public LevelConfig CurrentLevelConfig { get; private set; }
-    public bool ShouldPlayIntroDialogue { get; private set; }
+
 
     [SerializeField] private string gameplaySceneName = "Game";
     [SerializeField] private ChapterCatalog chapterCatalog;
@@ -21,6 +21,18 @@ public class LevelProgressManager : MonoBehaviour
     private const string StarKeyPrefix = "LevelStars_";
     private const string CurrentLevelKey = "CurrentStoryLevel";
     private const string PuzzleSeedKey = "CurrentPuzzleSeed";
+    private const string TutorialCompletionKey = "TutorialCompletion";
+
+    [System.Serializable]
+    private sealed class TutorialCompletion
+    {
+        public List<string> ids = new();
+    }
+
+    private bool allowLevelDialogue;
+    private bool playtestDialogueEnabled;
+    private bool previewChapterIntroduction;
+    private readonly HashSet<string> playtestDialogueSeen = new();
 
     private int currentChapterIndex;
     private int currentLevelIndex;
@@ -56,7 +68,7 @@ public class LevelProgressManager : MonoBehaviour
 
     public void StartNewGame()
     {
-        LoadLevelAtFlatIndex(0, CreateNewSeed(), playIntro: true, saveProgress: true);
+        LoadLevelAtFlatIndex(0, CreateNewSeed(), playIntro: true, saveProgress: true, resetTutorials: true);
     }
 
     public void ContinueGame()
@@ -65,14 +77,14 @@ public class LevelProgressManager : MonoBehaviour
         int savedSeed = PlayerPrefs.GetInt(campaignSavePrefix + PuzzleSeedKey, 0);
         bool validSavedLevel = savedLevel >= 0 && savedLevel < GetTotalLevelCount();
         LoadLevelAtFlatIndex(validSavedLevel ? savedLevel : 0, savedSeed == 0 ? CreateNewSeed() : savedSeed,
-            playIntro: false, saveProgress: savedSeed == 0 || !validSavedLevel);
+            playIntro: true, saveProgress: savedSeed == 0 || !validSavedLevel);
     }
 
     public void RetryCurrentLevel()
     {
         if (CurrentLevelConfig != null)
         {
-            ShouldPlayIntroDialogue = false;
+            allowLevelDialogue = false;
             SceneManager.LoadScene(gameplaySceneName);
             return;
         }
@@ -109,17 +121,17 @@ public class LevelProgressManager : MonoBehaviour
             return;
         }
 
-        LoadLevelAtFlatIndex(nextFlatIndex, CreateNewSeed(), playIntro: false, saveProgress: true);
+        LoadLevelAtFlatIndex(nextFlatIndex, CreateNewSeed(), playIntro: !isPlaytest || playtestDialogueEnabled, saveProgress: true);
     }
 
-    private void LoadLevelAtFlatIndex(int flatIndex, int seed, bool playIntro, bool saveProgress)
+    private void LoadLevelAtFlatIndex(int flatIndex, int seed, bool playIntro, bool saveProgress, bool resetTutorials = false)
     {
         for (int chapterIndex = 0; chapterIndex < Chapters.Count; chapterIndex++)
         {
             int levelCount = Chapters[chapterIndex] != null ? Mathf.Max(0, Chapters[chapterIndex].levelCount) : 0;
             if (flatIndex < levelCount)
             {
-                LoadGeneratedLevel(chapterIndex, flatIndex, seed, playIntro, saveProgress);
+                CommitGeneratedLevel(chapterIndex, flatIndex, seed, playIntro, saveProgress, resetTutorials);
                 return;
             }
 
@@ -129,7 +141,11 @@ public class LevelProgressManager : MonoBehaviour
         Debug.LogError("No chapter or level is configured for this progression entry.");
     }
 
-    private void LoadGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro, bool saveProgress)
+    private void LoadGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro, bool saveProgress) =>
+        CommitGeneratedLevel(chapterIndex, levelIndex, seed, playIntro, saveProgress);
+
+    private void CommitGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro,
+        bool saveProgress, bool resetTutorials = false, bool previewIntro = false)
     {
         if (chapterIndex < 0 || chapterIndex >= Chapters.Count || Chapters[chapterIndex] == null)
         {
@@ -161,7 +177,11 @@ public class LevelProgressManager : MonoBehaviour
         currentLevelIndex = levelIndex;
         currentPuzzleSeed = seed;
         CurrentLevelConfig = generatedLevel;
-        ShouldPlayIntroDialogue = playIntro;
+        allowLevelDialogue = playIntro;
+        previewChapterIntroduction = previewIntro;
+
+        if (resetTutorials && !isPlaytest)
+            PlayerPrefs.DeleteKey(campaignSavePrefix + TutorialCompletionKey);
 
         if (saveProgress)
             SaveCurrentProgress();
@@ -364,9 +384,84 @@ public class LevelProgressManager : MonoBehaviour
         }
     }
 
-    public void MarkIntroDialoguePlayed()
+    internal IReadOnlyList<ChapterDialogue> GetLevelDialogue()
     {
-        ShouldPlayIntroDialogue = false;
+        var result = new List<ChapterDialogue>();
+        if (!allowLevelDialogue || CurrentLevelConfig == null ||
+            currentChapterIndex < 0 || currentChapterIndex >= Chapters.Count)
+            return result;
+
+        var chapter = Chapters[currentChapterIndex];
+        if (chapter == null)
+            return result;
+
+        int level = currentLevelIndex + 1;
+        var seen = isPlaytest ? playtestDialogueSeen : new HashSet<string>(ReadTutorialCompletion().ids);
+        var queued = new HashSet<string>(seen);
+
+        if (currentChapterIndex == 0 && level == 1 && queued.Add(ChapterDialogue.TitleCardId))
+            result.Add(new ChapterDialogue(ChapterDialogue.TitleCardId, null));
+
+        void Add(string id, DialogueSequence sequence)
+        {
+            if (ChapterDialogue.IsValidId(id) && sequence != null && sequence.HasPlayableLines && queued.Add(id))
+                result.Add(new ChapterDialogue(id, sequence));
+        }
+
+        if (level == 1 || previewChapterIntroduction)
+            Add(chapter.chapterIntroductionId, chapter.chapterIntroduction);
+
+        int milestone = chapter.ActiveMilestoneStart(level);
+        if (chapter.tutorials != null)
+        {
+            foreach (var tutorial in chapter.tutorials)
+            {
+                if (tutorial == null || !chapter.IsValidTutorialLevel(tutorial) || tutorial.level > level ||
+                    (tutorial.trigger == TutorialTrigger.Milestone && tutorial.level != milestone) ||
+                    (tutorial.condition == TutorialMechanic.Always && tutorial.level != level))
+                    continue;
+
+                if (tutorial.IsPresent(CurrentLevelConfig))
+                    Add(tutorial.id, tutorial.sequence);
+            }
+        }
+        return result;
+    }
+
+    internal void MarkDialogueCompleted(string id)
+    {
+        if (isPlaytest)
+        {
+            playtestDialogueSeen.Add(id);
+            return;
+        }
+
+        var completion = ReadTutorialCompletion();
+        if (completion.ids.Contains(id))
+            return;
+
+        completion.ids.Add(id);
+        PlayerPrefs.SetString(campaignSavePrefix + TutorialCompletionKey, JsonUtility.ToJson(completion));
+        PlayerPrefs.Save();
+    }
+
+    private TutorialCompletion ReadTutorialCompletion()
+    {
+        string value = PlayerPrefs.GetString(campaignSavePrefix + TutorialCompletionKey);
+        if (string.IsNullOrEmpty(value))
+            return new TutorialCompletion();
+
+        try
+        {
+            var completion = JsonUtility.FromJson<TutorialCompletion>(value);
+            if (completion?.ids != null)
+                return completion;
+        }
+        catch (System.ArgumentException)
+        {
+            // An invalid tutorial record must not prevent opening an otherwise valid campaign.
+        }
+        return new TutorialCompletion();
     }
 
     private void UnlockNextLevel(int currentLevel)
@@ -388,7 +483,7 @@ public class LevelProgressManager : MonoBehaviour
         }
     }
 
-    public void StartTestLevel(ChapterConfig chapter, int levelNumber, bool skipIntro)
+    public void StartTestLevel(ChapterConfig chapter, int levelNumber, bool skipIntro, bool previewIntro = false)
     {
         int chapterIndex = chapterCatalog != null && chapter != null ? chapterCatalog.IndexOf(chapter) : -1;
         if (chapterIndex < 0 || chapter.levelCount <= 0)
@@ -399,7 +494,9 @@ public class LevelProgressManager : MonoBehaviour
 
         isPlaytest = true;
         int levelIndex = Mathf.Clamp(levelNumber - 1, 0, chapter.levelCount - 1);
-        LoadGeneratedLevel(chapterIndex, levelIndex, CreateNewSeed(), playIntro: !skipIntro, saveProgress: false);
+        playtestDialogueEnabled = !skipIntro;
+        CommitGeneratedLevel(chapterIndex, levelIndex, CreateNewSeed(), playIntro: playtestDialogueEnabled,
+            saveProgress: false, previewIntro: playtestDialogueEnabled && previewIntro);
     }
 
     private void ApplyUnlocks(

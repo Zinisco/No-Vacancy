@@ -10,5 +10,6 @@ public enum RoomTrait
     Balcony,
     PetFriendly,
     Dirty,
-    HotTub
+    HotTub,
+    NearStairs
 }

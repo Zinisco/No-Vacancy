@@ -238,6 +238,29 @@ public class RoomSlot : MonoBehaviour,
     }
 
     // Checks if this room has a specific trait.
+    // The staircase is decoration under the existing room cell, outside its hit rectangle.
+    internal void AddStaircase(int direction)
+    {
+        var tile = new GameObject("Staircase", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        tile.transform.SetParent(transform, false);
+        var rect = (RectTransform)tile.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(68f, 108f);
+        rect.anchoredPosition = new Vector2(direction * 146f, 0f);
+        var background = tile.GetComponent<UnityEngine.UI.Image>();
+        background.color = new Color32(195, 191, 211, 255);
+        background.raycastTarget = false;
+
+        var glyph = new GameObject("Stair glyph", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        glyph.transform.SetParent(rect, false);
+        var glyphRect = (RectTransform)glyph.transform;
+        glyphRect.sizeDelta = new Vector2(45f, 45f);
+        var image = glyph.GetComponent<UnityEngine.UI.Image>();
+        image.sprite = traitIconDatabase != null ? traitIconDatabase.GetIcon(RoomTrait.NearStairs) : null;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+    }
+
     public bool HasTrait(RoomTrait trait)
     {
         return traits.Contains(trait);
@@ -285,6 +308,8 @@ public class RoomSlot : MonoBehaviour,
         other != null && PuzzleRules.AreNoiseAdjacent(floorIndex, columnIndex, other.floorIndex, other.columnIndex);
 
     // Rebuilds the little icons shown on the room.
+    private float? normalTraitIconSpacing;
+
     private void RefreshTraitIcons()
     {
         // If anything important is missing, stop.
@@ -300,6 +325,17 @@ public class RoomSlot : MonoBehaviour,
         // Elevators do not show room trait icons.
         if (IsElevator)
             return;
+
+        if (traitIconContainer.TryGetComponent(out HorizontalLayoutGroup row) &&
+            traitIconContainer is RectTransform rowRect &&
+            traitIconPrefab.transform is RectTransform iconRect &&
+            traits.Count > 1)
+        {
+            normalTraitIconSpacing ??= row.spacing;
+            float usableWidth = rowRect.rect.width - row.padding.horizontal;
+            float fittingSpacing = (usableWidth - iconRect.rect.width * traits.Count) / (traits.Count - 1);
+            row.spacing = Mathf.Clamp(fittingSpacing, 0f, normalTraitIconSpacing.Value);
+        }
 
         // Create one icon for each room trait.
         foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))

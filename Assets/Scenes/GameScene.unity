@@ -4175,7 +4175,7 @@ MonoBehaviour:
   handContainer: {fileID: 48595272}
   submitButton: {fileID: 1108336750}
   previewGapExtra: 60
-  refillThreshold: 8
+  refillThreshold: 6
   cardSpacing: 120
   maxFanRotation: 2
   curveHeight: 1

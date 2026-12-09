@@ -22,6 +22,7 @@ public static class RoomTraitUtility
             case RoomTrait.PetFriendly: return "Pet Friendly";
             case RoomTrait.Dirty: return "Dirty Room";
             case RoomTrait.HotTub: return "Has Hot Tub";
+            case RoomTrait.NearStairs: return "Near Stairs";
             default: return trait.ToString();
         }
     }

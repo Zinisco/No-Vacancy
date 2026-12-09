@@ -25,6 +25,7 @@ MonoBehaviour:
       closedRoomCount: 3
     - floorIndex: 1
       closedRoomCount: 0
+    requiredGuestInteractions: 
     unlockRoomTraits: 05000000
     unlockBehaviors: 
     unlockRequirements: 01000000
@@ -41,7 +42,8 @@ MonoBehaviour:
       closedRoomCount: 0
     - floorIndex: 2
       closedRoomCount: 2
-    unlockRoomTraits: 04000000
+    requiredGuestInteractions: 
+    unlockRoomTraits: 040000000b000000
     unlockBehaviors: 
     unlockRequirements: 
     unlockFloorPreferences: 1
@@ -57,6 +59,7 @@ MonoBehaviour:
       closedRoomCount: 0
     - floorIndex: 2
       closedRoomCount: 0
+    requiredGuestInteractions: 
     unlockRoomTraits: 07000000
     unlockBehaviors: 
     unlockRequirements: 
@@ -64,3 +67,6 @@ MonoBehaviour:
     unlockAdjacencyRules: 0
     unlockBehaviorTraits: 0
     unlockGuestRequirements: 1
+  chapterIntroductionId: 
+  chapterIntroduction: {fileID: 0}
+  tutorials: []

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -34,8 +35,6 @@ public class GameManager : MonoBehaviour
     [SerializeField] private AudioSource callMusicSource;
     [SerializeField] private AudioClip callMusicClip;
 
-    [Header("Story")]
-    [SerializeField] private DialogueSequence introDialogue;
 
     [Header("Board")]
     [SerializeField] private RoomSlot roomSlotPrefab;
@@ -55,6 +54,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private ChapterConfig testChapter;
 
     [SerializeField] private bool skipIntroDuringTesting = true;
+    [Tooltip("Include the chapter introduction when directly playtesting after Level 1.")]
+    [SerializeField] private bool previewChapterIntroduction;
 
     [Header("Playtesting")]
     [SerializeField] private bool enableLevelPlaytesting = false;
@@ -76,7 +77,10 @@ public class GameManager : MonoBehaviour
     private bool levelSubmitted;
     private GuestCard draggingCard;
 
-    private bool CanInteract => !isBusy && !levelSubmitted && draggingCard == null;
+    private bool gameStarted;
+    private Coroutine openingDialogue;
+    private bool CanInteract => gameStarted && !DialogueManager.BlocksGameInput &&
+        !isBusy && !levelSubmitted && draggingCard == null;
 
     #region Unity Lifecycle
 
@@ -102,7 +106,7 @@ public class GameManager : MonoBehaviour
                 manager.StartTestLevel(
                     testChapter,
                     enableLevelPlaytesting ? testLevelNumber : 1,
-                    skipIntroDuringTesting);
+                    skipIntroDuringTesting, previewChapterIntroduction);
 
                 return;
             }
@@ -125,64 +129,56 @@ public class GameManager : MonoBehaviour
 
         InitializeRooms();
 
-        bool shouldPlayIntro =
-            manager != null &&
-            manager.ShouldPlayIntroDialogue &&
-            introDialogue != null &&
-            DialogueManager.Instance != null;
-
-        if (shouldPlayIntro)
-        {
-            StartCoroutine(PlayChapterIntroRoutine());
-        }
-        else
-        {
-            DialogueManager.Instance?.HideSharedBackgroundInstant();
+        var dialogue = DialogueManager.Instance;
+        var entries = manager != null ? manager.GetLevelDialogue() : null;
+        if (dialogue == null || entries == null || entries.Count == 0)
             StartGame();
-        }
+        else
+            openingDialogue = StartCoroutine(PlayOpeningDialogue(manager, dialogue, entries));
     }
 
-    //Check that all necessary references are assigned, then initialize the rooms and start the game.
-    private IEnumerator PlayChapterIntroRoutine()
+    private IEnumerator PlayOpeningDialogue(LevelProgressManager manager, DialogueManager dialogue,
+        IReadOnlyList<ChapterDialogue> entries)
     {
-        if (introAudioSource != null && phoneRingingClip != null)
+        foreach (var entry in entries)
         {
-            introAudioSource.clip = phoneRingingClip;
-            introAudioSource.loop = false;
-        }
+            if (dialogue == null || !dialogue.isActiveAndEnabled)
+                break;
 
-        if (introSilentDelay > 0f)
-            yield return new WaitForSeconds(introSilentDelay);
+            void Completed()
+            {
+                if (manager != null)
+                    manager.MarkDialogueCompleted(entry.Id);
+            }
 
-        if (IntroTextSequenceUI.Instance != null)
-        {
-            yield return StartCoroutine(
-                IntroTextSequenceUI.Instance.Play(introAudioSource)
-            );
-        }
+            bool started = entry.IsTitleCard
+                ? dialogue.PlayTitleCard(IntroTextSequenceUI.Instance, introAudioSource, phoneRingingClip,
+                    introSilentDelay, Completed)
+                : dialogue.Play(entry.Sequence, Completed, callMusicSource, callMusicClip);
+            if (!started)
+                continue;
 
-        if (callMusicSource != null && callMusicClip != null)
-        {
-            callMusicSource.clip = callMusicClip;
-            callMusicSource.loop = true;
-            callMusicSource.Play();
-        }
-
-        if (DialogueManager.Instance != null)
-        {
-            DialogueManager.Instance.Play(introDialogue);
-
-            while (DialogueManager.Instance.IsPlaying)
+            while (dialogue != null && dialogue.IsPlaying)
                 yield return null;
         }
 
-        if (callMusicSource != null)
-            callMusicSource.Stop();
+        while (DialogueManager.BlocksGameInput)
+            yield return null;
 
-        LevelProgressManager.Instance?.MarkIntroDialoguePlayed();
-
+        openingDialogue = null;
         StartGame();
     }
+
+    private void OnDisable()
+    {
+        if (openingDialogue == null)
+            return;
+
+        StopCoroutine(openingDialogue);
+        openingDialogue = null;
+        DialogueManager.Instance?.Cancel();
+    }
+
 
     // Handle deselection when clicking outside of cards/rooms.
     private void Update()
@@ -250,11 +246,28 @@ public class GameManager : MonoBehaviour
         }
 
         ApplyElevatorAdjacencyTraits();
+
+        foreach (var floor in roomSlots.Where(room => !room.IsElevator).GroupBy(room => room.FloorIndex))
+        {
+            var edges = PuzzleRules.StairEdges(floor, room => room.ColumnIndex);
+            foreach (var room in floor)
+            {
+                if (room == edges.Left || room == edges.Right)
+                    room.AddTrait(RoomTrait.NearStairs);
+                else
+                    room.RemoveTrait(RoomTrait.NearStairs);
+            }
+
+            edges.Left.AddStaircase(-1);
+            edges.Right.AddStaircase(1);
+        }
     }
 
     // Start the game by filling the guest queue, setting hand size, and drawing starting cards.
     private void StartGame()
     {
+        if (gameStarted)
+            return;
         if (levelConfig.rooms.Count == 0)
         {
             Log("LevelConfig has no rooms.");
@@ -275,6 +288,7 @@ public class GameManager : MonoBehaviour
 
         nextCardId = 0;
 
+        gameStarted = true;
         int roomCount = GetGuestRoomSlotCount();
         DrawCards(levelConfig.guests.Count);
 
@@ -1274,6 +1288,7 @@ public class GameManager : MonoBehaviour
     public void LoadLevel(LevelConfig config)
     {
         levelConfig = config;
+        gameStarted = false;
 
         draggingCard?.OnCancel(null);
         levelSubmitted = false;

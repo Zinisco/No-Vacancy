@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
-public class PuzzleGenerationTests
+public partial class PuzzleGenerationTests
 {
     private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<UnityEngine.Object> fixtures = new();
@@ -798,7 +798,9 @@ public class PuzzleGenerationTests
             return board != null;
         }, "Load the sixteen-guest Chapter 4 puzzle");
         bool Busy() => (bool)Get(board, "isBusy");
-        yield return WaitFor(() => HandCards(board).Length == 8 && !Busy(), "Chapter 4 opening draw");
+        object hand = Get(board, "handManager");
+        int refillThreshold = (int)hand.GetType().GetProperty("RefillThreshold").GetValue(hand);
+        yield return WaitFor(() => HandCards(board).Length == refillThreshold && !Busy(), "Chapter 4 opening draw");
 
         var queue = (ICollection)Get(board, "guestQueue");
         var rooms = ((IList)Get(board, "roomSlots")).Cast<Component>()
