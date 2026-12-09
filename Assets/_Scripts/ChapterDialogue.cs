@@ -16,7 +16,10 @@ public enum TutorialMechanic
     PetAllergy,
     ClosedRoom,
     BrokenElevator,
-    WorkingElevator
+    WorkingElevator,
+    DirtyRoom,
+    NearStairs,
+    PetNoise
 }
 
 [Serializable]
@@ -30,7 +33,9 @@ public sealed class ChapterTutorial
     public TutorialMechanic condition;
     public DialogueSequence sequence;
 
-    internal bool IsPresent(LevelConfig puzzle)
+    internal bool IsPresent(LevelConfig puzzle) => IsPresent(condition, puzzle);
+
+    internal static bool IsPresent(TutorialMechanic condition, LevelConfig puzzle)
     {
         if (condition == TutorialMechanic.Always)
             return true;
@@ -55,6 +60,10 @@ public sealed class ChapterTutorial
                 r.slotType == SlotType.Elevator && r.elevatorStatus == ElevatorStatus.Broken),
             TutorialMechanic.WorkingElevator => puzzle.rooms.Any(r =>
                 r.slotType == SlotType.Elevator && r.elevatorStatus == ElevatorStatus.Working),
+            TutorialMechanic.DirtyRoom => puzzle.rooms.Any(r => r.traits.Contains(RoomTrait.Dirty)),
+            TutorialMechanic.NearStairs => puzzle.guests.Any(g => g.preferredTraits.Contains(RoomTrait.NearStairs)),
+            TutorialMechanic.PetNoise => puzzle.guests.Any(g => g.behaviorTraits.Contains(GuestBehaviorTrait.HasPets)) &&
+                puzzle.guests.Any(g => HasPreference(g, GuestAdjacencyPreferenceType.HatesLoudNeighbor)),
             _ => false
         };
     }

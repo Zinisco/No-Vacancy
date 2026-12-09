@@ -30,6 +30,7 @@ public class LevelProgressManager : MonoBehaviour
     }
 
     private bool allowLevelDialogue;
+    private bool suppressInteractiveTutorials;
     private bool playtestDialogueEnabled;
     private bool previewChapterIntroduction;
     private readonly HashSet<string> playtestDialogueSeen = new();
@@ -82,6 +83,7 @@ public class LevelProgressManager : MonoBehaviour
 
     public void RetryCurrentLevel()
     {
+        suppressInteractiveTutorials = true;
         if (CurrentLevelConfig != null)
         {
             allowLevelDialogue = false;
@@ -89,8 +91,8 @@ public class LevelProgressManager : MonoBehaviour
             return;
         }
 
-        LoadGeneratedLevel(currentChapterIndex, currentLevelIndex,
-            currentPuzzleSeed == 0 ? CreateNewSeed() : currentPuzzleSeed, playIntro: false, saveProgress: false);
+        CommitGeneratedLevel(currentChapterIndex, currentLevelIndex, currentPuzzleSeed == 0 ? CreateNewSeed() : currentPuzzleSeed,
+            playIntro: false, saveProgress: false, retry: true);
     }
 
     public void CompleteCurrentLevel(int starsEarned)
@@ -145,7 +147,7 @@ public class LevelProgressManager : MonoBehaviour
         CommitGeneratedLevel(chapterIndex, levelIndex, seed, playIntro, saveProgress);
 
     private void CommitGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro,
-        bool saveProgress, bool resetTutorials = false, bool previewIntro = false)
+        bool saveProgress, bool resetTutorials = false, bool previewIntro = false, bool retry = false)
     {
         if (chapterIndex < 0 || chapterIndex >= Chapters.Count || Chapters[chapterIndex] == null)
         {
@@ -178,6 +180,7 @@ public class LevelProgressManager : MonoBehaviour
         currentPuzzleSeed = seed;
         CurrentLevelConfig = generatedLevel;
         allowLevelDialogue = playIntro;
+        suppressInteractiveTutorials = retry;
         previewChapterIntroduction = previewIntro;
 
         if (resetTutorials && !isPlaytest)
@@ -424,6 +427,39 @@ public class LevelProgressManager : MonoBehaviour
                 if (tutorial.IsPresent(CurrentLevelConfig))
                     Add(tutorial.id, tutorial.sequence);
             }
+        }
+        return result;
+    }
+
+    internal List<InteractiveTutorialEntry> GetInteractiveTutorials(TutorialSequence testPreview)
+    {
+        var result = new List<InteractiveTutorialEntry>();
+        if (suppressInteractiveTutorials || CurrentLevelConfig == null ||
+            currentChapterIndex < 0 || currentChapterIndex >= Chapters.Count)
+            return result;
+
+        var chapter = Chapters[currentChapterIndex];
+        if (chapter == null)
+            return result;
+
+        var queued = isPlaytest ? new HashSet<string>(playtestDialogueSeen) : new HashSet<string>(ReadTutorialCompletion().ids);
+        int level = currentLevelIndex + 1;
+        if (isPlaytest && testPreview != null && testPreview.IsPlayable && queued.Add(testPreview.id))
+            result.Add(new InteractiveTutorialEntry { sequence = testPreview, level = level });
+
+        int milestone = chapter.ActiveMilestoneStart(level);
+        if (chapter.interactiveTutorials == null)
+            return result;
+
+        foreach (var entry in chapter.interactiveTutorials)
+        {
+            if (entry == null || entry.sequence == null || !entry.sequence.IsPlayable ||
+                !chapter.IsValidTutorialLevel(entry.trigger, entry.level) || entry.level > level ||
+                (entry.trigger == TutorialTrigger.Milestone && entry.level != milestone) ||
+                (entry.condition == TutorialMechanic.Always && entry.level != level) ||
+                !ChapterTutorial.IsPresent(entry.condition, CurrentLevelConfig) || !queued.Add(entry.sequence.id))
+                continue;
+            result.Add(entry);
         }
         return result;
     }

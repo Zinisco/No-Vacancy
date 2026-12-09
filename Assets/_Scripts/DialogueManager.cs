@@ -81,7 +81,7 @@ public class DialogueManager : MonoBehaviour
     public bool Play(DialogueSequence sequence, Action completed = null,
         AudioSource ambience = null, AudioClip ambienceClip = null)
     {
-        if (!isActiveAndEnabled || IsPlaying || sequence == null || !sequence.HasPlayableLines)
+        if (!isActiveAndEnabled || IsPlaying || TutorialController.BlocksPause || sequence == null || !sequence.HasPlayableLines)
             return false;
 
         Begin(completed);
@@ -105,7 +105,7 @@ public class DialogueManager : MonoBehaviour
     public bool PlayTitleCard(IntroTextSequenceUI title, AudioSource source, AudioClip clip,
         float delay, Action completed)
     {
-        if (!isActiveAndEnabled || IsPlaying || title == null || !title.isActiveAndEnabled)
+        if (!isActiveAndEnabled || IsPlaying || TutorialController.BlocksPause || title == null || !title.isActiveAndEnabled)
             return false;
 
         Begin(completed);

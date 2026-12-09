@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -599,6 +600,37 @@ public class GuestCard : MonoBehaviour,
     // Guest wants Scenic and Balcony.
     // Room has Scenic only.
     // Result = 1.
+    internal IEnumerable<RectTransform> TutorialHighlights(TutorialTarget target)
+    {
+        if (target.part == TutorialTargetPart.RoomPreferences)
+            return guestIconContainer != null ? guestIconContainer.Cast<Transform>().OfType<RectTransform>()
+                : Enumerable.Empty<RectTransform>();
+        if (target.part == TutorialTargetPart.Whole)
+            return new[] { cardArtwork != null ? cardArtwork : transform as RectTransform };
+        if (target.part == TutorialTargetPart.Satisfaction)
+            return new[] { emoteUI != null ? emoteUI.transform as RectTransform : null };
+
+        int index = target.kind switch
+        {
+            TutorialTargetKind.GuestRoomPreference => RoomTraitUtility.InDisplayOrder(preferredTraits).ToList().IndexOf(target.trait),
+            TutorialTargetKind.GuestBehavior => behaviorTraits.IndexOf(target.behavior),
+            TutorialTargetKind.GuestRequirement => requirements.IndexOf(target.requirement) + behaviorTraits.Count,
+            TutorialTargetKind.GuestAdjacency => adjacencyPreferences.FindIndex(p => p.type == target.adjacency) +
+                behaviorTraits.Count + requirements.Count,
+            TutorialTargetKind.GuestFloor => preferredFloorPreferences.IndexOf(target.floor),
+            _ => -1
+        };
+        Transform row = target.kind switch
+        {
+            TutorialTargetKind.GuestRoomPreference => guestIconContainer,
+            TutorialTargetKind.GuestFloor => floorPreferenceIconContainer,
+            _ => interactionIconContainer
+        };
+        var icon = row != null ? row.Cast<Transform>().OfType<RectTransform>()
+            .Where(rect => rect.gameObject.activeSelf).ElementAtOrDefault(index) : null;
+        return new[] { icon };
+    }
+
     public int CountMatchedTraits(RoomSlot room)
     {
         if (room == null)

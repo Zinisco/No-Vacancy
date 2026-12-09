@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -259,6 +260,13 @@ public class RoomSlot : MonoBehaviour,
         image.sprite = traitIconDatabase != null ? traitIconDatabase.GetIcon(RoomTrait.NearStairs) : null;
         image.preserveAspect = true;
         image.raycastTarget = false;
+    }
+
+    internal RectTransform TutorialAmenity(RoomTrait trait)
+    {
+        int index = RoomTraitUtility.InDisplayOrder(traits).ToList().IndexOf(trait);
+        return traitIconContainer != null && index >= 0 && index < traitIconContainer.childCount
+            ? traitIconContainer.GetChild(index) as RectTransform : null;
     }
 
     public bool HasTrait(RoomTrait trait)

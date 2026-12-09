@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e81c95da13200c4ab238038b74017b3, type: 3}
+  m_Name: Mechanic Target Preview
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialSequence
+  id: preview.mechanic-targets
+  speaker: Dad
+  steps:
+  - text: "Fixture \u2014 room amenities and layout."
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 8
+      part: 1
+      trait: 9
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 8
+      part: 1
+      trait: 11
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 8
+      part: 1
+      trait: 5
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 10
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 1
+    - kind: 11
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 1
+  - text: "Fixture \u2014 floor preferences, clean rooms, elevator noise, and named
+      neighbors."
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 5
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 3
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 3
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 1
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 4
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 2
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+  - text: "Fixture \u2014 observe the next automatic arrival."
+    voice: {fileID: 0}
+    completion: 3
+    interaction: 1
+    requireTarget: 0
+    targets:
+    - kind: 12
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 13
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+  - text: "Fixture \u2014 parties, smokers, pets, and the rooms affected by pet noise."
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 2
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 2
+      part: 1
+      trait: 0
+      behavior: 1
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 4
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 3
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 15
+      part: 0
+      trait: 0
+      behavior: 2
+      requirement: 0
+      adjacency: 1
+      floor: 0
+      neighbors: 3
+      useBehaviorSource: 1
+      all: 1

@@ -8,6 +8,7 @@ public class GameUIController : MonoBehaviour
 {
     [SerializeField] private TMP_Text debugText;
     [SerializeField] private Button submitButton;
+    internal RectTransform TutorialSubmit => submitButton != null ? (RectTransform)submitButton.transform : null;
 
     [SerializeField] private GameObject levelCompletePanel;
     [SerializeField] private List<StarRatingUI> stars = new();

@@ -77,10 +77,20 @@ public class GameManager : MonoBehaviour
     private bool levelSubmitted;
     private GuestCard draggingCard;
 
+    [SerializeField] private TutorialSequence playtestTutorialPreview;
+    private TutorialController tutorial;
+    internal IReadOnlyList<RoomSlot> TutorialRooms => roomSlots;
+    internal HandManager TutorialHand => handManager;
+    internal RectTransform TutorialSubmit => gameUIController != null ? gameUIController.TutorialSubmit : null;
+    internal int TutorialWaitingCount => guestQueue.Count;
+    internal bool TutorialIdle => gameStarted && !isBusy && draggingCard == null;
+    internal void RefreshTutorialPermissions() => RefreshSubmitButtonState();
+    internal void CancelTutorialDrag() => draggingCard?.OnCancel(null);
+
     private bool gameStarted;
     private Coroutine openingDialogue;
     private bool CanInteract => gameStarted && !DialogueManager.BlocksGameInput &&
-        !isBusy && !levelSubmitted && draggingCard == null;
+        !isBusy && !levelSubmitted && draggingCard == null && (tutorial == null || tutorial.CanPlay);
 
     #region Unity Lifecycle
 
@@ -171,6 +181,7 @@ public class GameManager : MonoBehaviour
 
     private void OnDisable()
     {
+        tutorial?.Cancel();
         if (openingDialogue == null)
             return;
 
@@ -290,7 +301,7 @@ public class GameManager : MonoBehaviour
 
         gameStarted = true;
         int roomCount = GetGuestRoomSlotCount();
-        DrawCards(levelConfig.guests.Count);
+        StartCoroutine(DrawCardsRoutine(levelConfig.guests.Count, initial: true));
 
         RefreshSubmitButtonState();
 
@@ -341,8 +352,14 @@ public class GameManager : MonoBehaviour
 
 
     // Called by GuestCard when it detects a left-click on itself.
-    public void OnGuestCardLeftClicked(GuestCard card) 
+    public void OnGuestCardLeftClicked(GuestCard card)
     {
+        if (card != null && tutorial != null && tutorial.Active && !tutorial.CanPlay &&
+            !DialogueManager.BlocksGameInput)
+        {
+            gameUIController?.ShowGuestTooltip(card);
+            return;
+        }
         if (card == null || !CanInteract)
             return;
 
@@ -503,7 +520,7 @@ public class GameManager : MonoBehaviour
     #region Draw / Hand Flow
 
     // Draws cards from the guest queue into the player's hand with animations and staggered timing.
-    private IEnumerator DrawCardsRoutine(int amount) 
+    private IEnumerator DrawCardsRoutine(int amount, bool initial = false) 
     {
         if (guestCardPrefab == null || handManager == null)
             yield break;
@@ -512,10 +529,25 @@ public class GameManager : MonoBehaviour
         RefreshSubmitButtonState();
         yield return StartCoroutine(DrawQueuedCards(amount));
         isBusy = false;
+        if (initial)
+            BeginInteractiveTutorials();
         RefreshSubmitButtonState();
     }
 
-    private IEnumerator DrawQueuedCards(int amount)
+    private void BeginInteractiveTutorials()
+    {
+        var progress = LevelProgressManager.Instance;
+        if (progress == null)
+            return;
+        var entries = progress.GetInteractiveTutorials(playtestTutorialPreview);
+        if (entries.Count == 0)
+            return;
+
+        tutorial = gameObject.AddComponent<TutorialController>();
+        tutorial.Initialize(this, progress, entries);
+    }
+
+    private IEnumerator DrawQueuedCards(int amount, bool automatic = false)
     {
         int drawsRemaining = amount;
 
@@ -530,6 +562,8 @@ public class GameManager : MonoBehaviour
             newCard.SnapToCurrentHandPose();
 
             yield return StartCoroutine(cardAnimationController.AnimateDrawCardToHand(newCard));
+            if (automatic)
+                tutorial?.RecordArrival(newCard);
 
             drawsRemaining--;
 
@@ -719,13 +753,8 @@ public class GameManager : MonoBehaviour
         yield return StartCoroutine(cardAnimationController.AnimateCardToTarget(cardA, roomB.GetCardAnchor()));
         yield return StartCoroutine(cardAnimationController.AnimateCardToTarget(cardB, roomA.GetCardAnchor()));
 
-        roomA.SetCard(cardB);
-        cardB.SetInRoom(roomA);
-        cardB.transform.SetAsLastSibling();
-
-        roomB.SetCard(cardA);
-        cardA.SetInRoom(roomB);
-        cardA.transform.SetAsLastSibling();
+        AssignCardToRoom(cardB, roomA);
+        AssignCardToRoom(cardA, roomB);
     }
 
     // Handles placing a card from the hand into an empty room or moving a card from one room to an empty room,
@@ -766,12 +795,10 @@ public class GameManager : MonoBehaviour
 
         yield return StartCoroutine(cardAnimationController.AnimateCardToTarget(card, targetRoom.GetCardAnchor()));
 
-        targetRoom.SetCard(card);
-        card.SetInRoom(targetRoom);
-        card.transform.SetAsLastSibling();
+        AssignCardToRoom(card, targetRoom);
 
         if (guestQueue.Count > 0 && handManager.CanAutoRefill && guestCardPrefab != null)
-            yield return StartCoroutine(DrawQueuedCards(drawAmountPerRefill));
+            yield return StartCoroutine(DrawQueuedCards(drawAmountPerRefill, automatic: true));
     }
 
     // Handles moving a card from one room to another empty room, including animation and updating references.
@@ -787,10 +814,7 @@ public class GameManager : MonoBehaviour
 
         yield return StartCoroutine(cardAnimationController.AnimateCardToTarget(card, toRoom.GetCardAnchor()));
 
-        toRoom.SetCard(card);
-        card.SetInRoom(toRoom);
-        card.transform.SetAsLastSibling();
-        card.transform.localScale = Vector3.one;
+        AssignCardToRoom(card, toRoom);
     }
 
     // Helper method to set the card in the room and update the card's reference to its current room.
@@ -800,6 +824,7 @@ public class GameManager : MonoBehaviour
         card.SetInRoom(room);
         card.transform.SetAsLastSibling();
         card.transform.localScale = Vector3.one;
+        tutorial?.RecordPlacement(card);
     }
 
     // Common cleanup after any card interaction, such as deselecting and refreshing UI states.
@@ -1010,9 +1035,11 @@ public class GameManager : MonoBehaviour
         return adjacentRooms;
     }
 
+    private bool CanSubmit => CanInteract && (tutorial == null || tutorial.CanSubmit);
+
     public void OnSubmitButtonPressed()
     {
-        if (!CanInteract)
+        if (!CanSubmit)
             return;
 
         if (!AreAllGuestsAssigned())
@@ -1022,6 +1049,7 @@ public class GameManager : MonoBehaviour
         }
 
         levelSubmitted = true;
+        tutorial?.RecordSubmission();
         DeselectCurrentSelection();
         RefreshSubmitButtonState();
 
@@ -1052,7 +1080,7 @@ public class GameManager : MonoBehaviour
 
     private void RefreshSubmitButtonState()
     {
-        bool canSubmit = CanInteract && levelConfig != null && AreAllGuestsAssigned();
+        bool canSubmit = CanSubmit && levelConfig != null && AreAllGuestsAssigned();
         gameUIController?.SetSubmitButtonState(canSubmit);
     }
 
@@ -1287,6 +1315,10 @@ public class GameManager : MonoBehaviour
 
     public void LoadLevel(LevelConfig config)
     {
+        tutorial?.Cancel();
+        if (tutorial != null)
+            Destroy(tutorial);
+        tutorial = null;
         levelConfig = config;
         gameStarted = false;
 

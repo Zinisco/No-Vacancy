@@ -58,6 +58,9 @@ public class ChapterConfig : ScriptableObject
     [Header("Mechanic Tutorials")]
     public List<ChapterTutorial> tutorials = new();
 
+    [Header("Interactive Gameplay Tutorials")]
+    public List<InteractiveTutorialEntry> interactiveTutorials = new();
+
     internal int ActiveMilestoneStart(int level)
     {
         int start = 1;
@@ -69,12 +72,14 @@ public class ChapterConfig : ScriptableObject
         return start;
     }
 
-    internal bool IsValidTutorialLevel(ChapterTutorial tutorial) =>
-        tutorial.level >= 1 && tutorial.level <= levelCount &&
-        (tutorial.trigger == TutorialTrigger.Level ||
-            (tutorial.trigger == TutorialTrigger.Milestone && difficultySteps != null &&
+    internal bool IsValidTutorialLevel(ChapterTutorial tutorial) => IsValidTutorialLevel(tutorial.trigger, tutorial.level);
+
+    internal bool IsValidTutorialLevel(TutorialTrigger trigger, int level) =>
+        level >= 1 && level <= levelCount &&
+        (trigger == TutorialTrigger.Level ||
+            (trigger == TutorialTrigger.Milestone && difficultySteps != null &&
              difficultySteps.Exists(step => step != null &&
-                 Mathf.Max(1, step.startingLevel) == tutorial.level)));
+                 Mathf.Max(1, step.startingLevel) == level)));
 
     private void OnValidate() => ValidateDialogue(new HashSet<string>());
 
@@ -82,16 +87,26 @@ public class ChapterConfig : ScriptableObject
     {
         if (chapterIntroduction != null || !string.IsNullOrWhiteSpace(chapterIntroductionId))
             ValidateEntry(chapterIntroductionId, chapterIntroduction, ids);
-        if (tutorials == null)
-            return;
-
-        foreach (var tutorial in tutorials)
+        foreach (var tutorial in tutorials ?? new List<ChapterTutorial>())
         {
             if (tutorial == null)
                 continue;
             if (!IsValidTutorialLevel(tutorial))
                 Debug.LogWarning($"{name}: Tutorial '{tutorial.id}' has an invalid level or milestone.", this);
             ValidateEntry(tutorial.id, tutorial.sequence, ids);
+        }
+
+        if (interactiveTutorials == null)
+            return;
+        foreach (var entry in interactiveTutorials)
+        {
+            if (entry == null)
+                continue;
+            if (!IsValidTutorialLevel(entry.trigger, entry.level) || entry.sequence == null ||
+                !entry.sequence.IsPlayable)
+                Debug.LogWarning($"{name}: Invalid interactive tutorial sequence, step, ID, or level.", this);
+            if (entry.sequence != null && ChapterDialogue.IsValidId(entry.sequence.id) && !ids.Add(entry.sequence.id))
+                Debug.LogWarning($"{name}: Duplicate dialogue ID '{entry.sequence.id}'.", this);
         }
     }
 

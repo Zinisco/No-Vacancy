@@ -27,6 +27,9 @@ public class GuestEmoteUI : MonoBehaviour
     private Coroutine hideHappyRoutine;
     private Coroutine popRoutine;
 
+    private Sprite lastHappySprite;
+    private bool tutorialHold;
+
     private GuestMood currentMood = GuestMood.None;
 
     private void Awake()
@@ -53,13 +56,36 @@ public class GuestEmoteUI : MonoBehaviour
             ? emoteDatabase.GetRandomHappyEmote()
             : null;
 
+        lastHappySprite = sprite;
         ShowSprite(sprite);
 
         if (sprite == null)
             return;
 
         PlayPopAnimation();
-        hideHappyRoutine = StartCoroutine(HideHappyAfterDelay());
+        if (!tutorialHold)
+            hideHappyRoutine = StartCoroutine(HideHappyAfterDelay());
+    }
+
+    internal void SetTutorialHold(bool hold)
+    {
+        if (tutorialHold == hold)
+            return;
+        tutorialHold = hold;
+
+        if (currentMood != GuestMood.Happy || lastHappySprite == null || !isActiveAndEnabled)
+            return;
+        StopHideRoutine();
+        if (!hold)
+        {
+            hideHappyRoutine = StartCoroutine(HideHappyAfterDelay());
+        }
+        else if (emoteImage != null && !emoteImage.enabled)
+        {
+            ShowSprite(lastHappySprite);
+            if (emoteTransform != null)
+                emoteTransform.localScale = Vector3.one;
+        }
     }
 
     public void ShowUnhappy()
