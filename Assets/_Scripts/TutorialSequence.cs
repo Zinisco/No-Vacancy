@@ -8,7 +8,7 @@ public enum TutorialTargetKind
 {
     ReceptionGuest, GuestRoomPreference, GuestBehavior, GuestRequirement, GuestAdjacency, GuestFloor,
     LastPlacedGuest, AssignedGuest, RoomAmenity, Rooms, Elevators, Staircases, Reception, WaitingGuests,
-    Submit, NeighborRooms
+    Submit, NeighborRooms, RequestedGuest, ExampleNeighbors, FloorRooms
 }
 public enum TutorialTargetPart { Whole, MatchingIcon, RoomPreferences, Satisfaction }
 public enum TutorialNeighbors { Beside, Above, Below, AffectedByBehavior }
@@ -73,7 +73,10 @@ public sealed class InteractiveTutorialEntry
     public TutorialMechanic condition;
     [Tooltip("Wait until a real automatic refill brings a new guest into reception.")]
     public bool startOnAdditionalArrival;
+    [Tooltip("Keep this lesson available for manual previews only, including in later chapters.")]
+    public bool previewOnly;
+    [Tooltip("Keep an unseen lesson eligible in subsequent chapters when its condition is met.")]
+    public bool continueInLaterChapters;
     [Tooltip("Wait until an opening-step highlight actually resolves. Use for optional mechanics.")]
     public bool requireOpeningTarget;
 }
-

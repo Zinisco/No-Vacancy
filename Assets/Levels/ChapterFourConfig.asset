@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96b45686408047841be7d945af9acb94, type: 3}
   m_Name: ChapterFourConfig
   m_EditorClassIdentifier: Assembly-CSharp::ChapterConfig
-  chapterName: 
+  campaignId: ch04
+  chapterName: Just Like Old Times
   levelCount: 6
   baseGeneratorSettings: {fileID: 11400000, guid: 586dbb61bc5bbd64bbc31aa2ff85f330, type: 2}
   difficultySteps:
@@ -55,3 +56,23 @@ MonoBehaviour:
     unlockAdjacencyRules: 0
     unlockBehaviorTraits: 0
     unlockGuestRequirements: 0
+  chapterIntroductionId: ch04_intro
+  chapterIntroduction: {fileID: 11400000, guid: 052cd045c08ef6644b99a1db635826b5, type: 2}
+  tutorials: []
+  interactiveTutorials:
+  - sequence: {fileID: 11400000, guid: 0a2c46106a7621d48b4ae8d8d80abfdf, type: 2}
+    trigger: 0
+    level: 1
+    condition: 0
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 0
+    requireOpeningTarget: 0
+  - sequence: {fileID: 11400000, guid: 63072244ac2968a4f8d4e5cf1d601b37, type: 2}
+    trigger: 0
+    level: 1
+    condition: 1
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1

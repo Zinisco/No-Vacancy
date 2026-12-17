@@ -46,7 +46,7 @@ internal sealed class TutorialController : MonoBehaviour
         board = game;
         progress = campaign;
         pending = entries;
-        panel = new TutorialPanelUI(canvas.rootCanvas, Next, Skip);
+        panel = new TutorialPanelUI(canvas.rootCanvas, Next, Skip, game.TutorialRooms.All(r => r.FloorIndex == 1));
         voice = gameObject.AddComponent<AudioSource>();
         voice.playOnAwake = false;
         Pump();
@@ -92,6 +92,7 @@ internal sealed class TutorialController : MonoBehaviour
         if (panel == null || submitted || DialogueManager.BlocksGameInput)
             return;
         Pump();
+        panel.SetDragging(board.IsDragging);
         if (!Active)
             return;
 
@@ -122,6 +123,8 @@ internal sealed class TutorialController : MonoBehaviour
                 return false;
             if (!entry.requireOpeningTarget && entry.condition == TutorialMechanic.Always)
                 return true;
+            if (entry.requireOpeningTarget && board.TutorialWaitingCount > 0 && !HasVisibleGuests(entry.condition))
+                return false;
             var firstStep = entry.sequence.steps[0];
             if (firstStep.targets == null || firstStep.targets.Count == 0)
                 return !entry.requireOpeningTarget;
@@ -135,6 +138,28 @@ internal sealed class TutorialController : MonoBehaviour
         pending.RemoveAt(selected);
         stepIndex = 0;
         ShowStep();
+    }
+
+    // An accepted puzzle can contain both sides of an interaction while one is still queued.
+    private bool HasVisibleGuests(TutorialMechanic condition)
+    {
+        var visible = board.TutorialHand.GetCards().Concat(board.TutorialRooms
+            .Select(r => r.CurrentCard).Where(card => card != null));
+        bool Pair(GuestInteractionType type) =>
+            PuzzleRules.TryGetRequiredInteraction(type, out var behavior, out var preference) &&
+            visible.Any(c => c.HasBehaviorTrait(behavior)) &&
+            visible.Any(c => c.AdjacencyPreferences.Any(p => p.type == preference));
+        return condition switch
+        {
+            TutorialMechanic.PartyNoise => Pair(GuestInteractionType.PartyNoise),
+            TutorialMechanic.Smoking => Pair(GuestInteractionType.Smoking),
+            TutorialMechanic.PetAllergy => Pair(GuestInteractionType.Pets),
+            TutorialMechanic.CleanlinessRequirement => visible.Any(c => c.Requirements.Contains(GuestRequirement.WantsCleanRoom)),
+            TutorialMechanic.FloorPreference => visible.Any(c => c.PreferredFloorPreferences.Count > 0),
+            TutorialMechanic.ElevatorGuest => visible.Any(c => c.PreferredTraits.Contains(RoomTrait.NearElevator) ||
+                c.Requirements.Contains(GuestRequirement.HatesElevatorNoise)),
+            _ => true
+        };
     }
 
     private void ResolveTargets(InteractiveTutorialStep step)
@@ -209,7 +234,7 @@ internal sealed class TutorialController : MonoBehaviour
     {
         if (!Active || Time.frameCount <= changedFrame)
             return;
-        board.CancelTutorialDrag();
+        board.CancelActiveDrag();
         Finish(seen: true);
     }
 
@@ -277,4 +302,3 @@ internal sealed class TutorialController : MonoBehaviour
         panel?.Destroy();
     }
 }
-

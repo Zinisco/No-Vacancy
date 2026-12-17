@@ -39,6 +39,8 @@ public class LevelDifficultyStep
     menuName = "No Vacancy/Chapter Config")]
 public class ChapterConfig : ScriptableObject
 {
+    [Tooltip("Unique permanent chapter save ID. Never rename or reuse after release.")]
+    public string campaignId;
     public string chapterName;
 
     [Header("Chapter Settings")]

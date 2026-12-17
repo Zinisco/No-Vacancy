@@ -19,7 +19,8 @@ public enum TutorialMechanic
     WorkingElevator,
     DirtyRoom,
     NearStairs,
-    PetNoise
+    PetNoise,
+    ElevatorGuest
 }
 
 [Serializable]
@@ -49,6 +50,8 @@ public sealed class ChapterTutorial
             TutorialMechanic.FloorPreference => puzzle.guests.Any(g => g.preferredFloorPreferences.Count > 0),
             TutorialMechanic.CleanlinessRequirement => puzzle.guests.Any(g =>
                 g.requirements.Contains(GuestRequirement.WantsCleanRoom)),
+            TutorialMechanic.ElevatorGuest => puzzle.guests.Any(g =>
+                g.preferredTraits.Contains(RoomTrait.NearElevator) || g.requirements.Contains(GuestRequirement.HatesElevatorNoise)),
             TutorialMechanic.ElevatorNoiseRequirement => puzzle.guests.Any(g =>
                 g.requirements.Contains(GuestRequirement.HatesElevatorNoise)),
             TutorialMechanic.PartyNoise => HasPair(puzzle, GuestInteractionType.PartyNoise),
@@ -96,4 +99,3 @@ internal readonly struct ChapterDialogue
     internal static bool IsValidId(string id) =>
         !string.IsNullOrWhiteSpace(id) && id.Trim() == id && id != TitleCardId;
 }
-

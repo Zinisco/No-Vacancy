@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d22778bf57e3fca41942264a944f8db6, type: 3}
+  m_Name: Chapter Three Dialogue
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
+  lines:
+  - text: Morning, kiddo!
+    voiceClip: {fileID: 0}
+  - text: Word's getting around about the hotel. An old friend of mine called yesterday
+      asking if we had any rooms available.
+    voiceClip: {fileID: 0}
+  - text: I told him he'd have to speak to the new management.
+    voiceClip: {fileID: 0}
+  - text: Sounds rather official, doesn't it?
+    voiceClip: {fileID: 0}
+  - text: It's funny. Your mother always remembered our regular guests better than
+      I did.
+    voiceClip: {fileID: 0}
+  - text: Who liked the quiet rooms, who needed an extra pillow, who brought their
+      little dog everywhere.
+    voiceClip: {fileID: 0}
+  - text: I could barely remember their room numbers.
+    voiceClip: {fileID: 0}
+  - text: But she always said it was the little things that made people want to come
+      back.
+    voiceClip: {fileID: 0}
+  - text: I think you're starting to understand what she meant.
+    voiceClip: {fileID: 0}
+  - text: She's been asking when we can come and visit.
+    voiceClip: {fileID: 0}
+  - text: Not quite up to the journey yet, but hopefully soon.
+    voiceClip: {fileID: 0}
+  - text: Although, between you and me, I think she just wants to make sure you're
+      looking after those plants.
+    voiceClip: {fileID: 0}
+  - text: Keep up the good work, kiddo.
+    voiceClip: {fileID: 0}

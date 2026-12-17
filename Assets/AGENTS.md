@@ -249,6 +249,24 @@ Previously unlocked mechanics and traits should generally remain available in la
 
 However, required guest interactions are specific to the active difficulty milestone and should not automatically accumulate like permanent unlocks.
 
+### Campaign persistence and the Hotel Directory
+
+Plan for ten chapters of six levels (60 total). Only count playable levels in the shared ChapterCatalog. The Hotel Directory presents chapters as symbolic floors and levels as rooms. Unlock the first unfinished level in catalog order regardless of stars. Keep completed levels replayable and retain their highest earned ratings.
+
+LevelProgressManager owns campaign persistence. Assign each chapter a unique immutable campaignId and keep its one-based level numbers stable. Append new content. CampaignRecords in PlayerPrefs is authoritative after migration. The existing flat keys are compatibility mirrors. Preserve TutorialCompletion separately. Legacy completions may have unknown stars and no original seed. Mark the first successful replacement puzzle as such and reuse it.
+
+One seed initializes the entire generation stream. Persist it only after acceptance with the attempt number and a fingerprint of the ordered LevelConfig. A changed generator or configuration can make a puzzle unreproducible. Refuse mismatches without replacing the record. Older saves without fingerprints cannot verify their original content.
+
+Keep the main destination independent of the active campaign, replay or Inspector session. Replay suppresses automatic introductions and tutorials and can improve ratings without moving progression. Inspector sessions stay in memory. At the configured boundary, retain completion so appended levels become available. The MainMenu Hotel Directory builds symbolic floors from the catalog, starting with Chapter 1 at the bottom and rooms increasing left to right. Keep the selection controls outside the vertical scroll area. Use locks, a Next marker and highest known stars, or a check for unknown historical ratings. Selection alone never launches a puzzle. Play confirms the current destination and Replay uses TryReplay. Focus the next chapter on entry and the selected room after replay. Replay results return to the Directory. When all configured levels are complete, disable puzzle Continue and focus the last floor. Require confirmation before replacing an existing campaign. Cancel and Escape preserve it.
+
+### Campaign completion
+
+Keep the individual final result and Retry before the summary. Only normal campaign completion proceeds to the summary. Show completed levels and known best stars against the configured level and star totals. Main Menu and Hotel Directory remain available. Replay and Inspector submissions never trigger the ending or summary.
+
+ChapterCatalog binds its heading and message to the last playable chapter's stable completionChapterId. The current Act I boundary has narrativeEnding disabled. Appending chapters restores sequential Continue and intro eligibility while retaining existing records. A stale boundary uses generic wording and cannot trigger a narrative ending.
+
+For the actual story finale explicitly enable narrativeEnding at the matching boundary. Assign an optional DialogueSequence with a unique stable endingDialogueId. Use the existing story canvas without starting gameplay. Finish or intentional Skip records the ID in TutorialCompletion. Interruption leaves it unseen, so Resume Ending replaces disabled Continue until playback finishes. Resume restarts the sequence without a puzzle. Only a successful New Game clears that history. Missing or empty sequences go directly to the summary.
+
 ### Chapter 3
 
 Chapter 3 focuses on introducing guest behaviors and adjacency conflicts while retaining a two-floor hotel layout.
@@ -388,6 +406,15 @@ Represents an individual tooltip row.
 Manages dialogue sequences and chapter introductions.
 
 The project also uses icon databases and display-name utility classes for different trait categories.
+
+### Player-led discovery and visual hierarchy
+
+Teach controls and the core gameplay loop in the opening tutorial. Keep supplementary tutorials preview-only. Let players discover later mechanics through observation, experimentation and guest satisfaction feedback without unnecessary interruptions. Use concise tooltip labels that identify mechanics without explaining placement consequences.
+
+- Room headers show amenities and intrinsic characteristics. Aim for about three icons where practical, with no display cap or generation constraint.
+- Show facility proximity through the physical hotel layout, including for future facilities. Keep all applicable traits in room tooltips.
+- Guest cards show preferences, behaviors, requirements and adjacency preferences.
+- Guest expressions communicate satisfaction. Room appearance communicates availability.
 
 ## 10. Display Name Utilities
 

@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96b45686408047841be7d945af9acb94, type: 3}
   m_Name: ChapterOneConfig
   m_EditorClassIdentifier: Assembly-CSharp::ChapterConfig
-  chapterName: New Beginnings
+  campaignId: ch01
+  chapterName: Coming Home
   levelCount: 6
   baseGeneratorSettings: {fileID: 11400000, guid: 4547c4cf59b79d34095e89be883e81b1, type: 2}
   difficultySteps:
@@ -54,3 +55,31 @@ MonoBehaviour:
     unlockAdjacencyRules: 0
     unlockBehaviorTraits: 0
     unlockGuestRequirements: 0
+  chapterIntroductionId: ch01_intro
+  chapterIntroduction: {fileID: 11400000, guid: dd7cb66c6c629064ea30efad26da8993, type: 2}
+  tutorials: []
+  interactiveTutorials:
+  - sequence: {fileID: 11400000, guid: cdc867cec6739194b90a42a1901872e2, type: 2}
+    trigger: 0
+    level: 1
+    condition: 0
+    startOnAdditionalArrival: 0
+    previewOnly: 0
+    continueInLaterChapters: 0
+    requireOpeningTarget: 0
+  - sequence: {fileID: 11400000, guid: dff5f766ad0d7d5459e3f19077c4e989, type: 2}
+    trigger: 0
+    level: 3
+    condition: 3
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1
+  - sequence: {fileID: 11400000, guid: b7899e900c25589439d4473cc876f86e, type: 2}
+    trigger: 0
+    level: 1
+    condition: 0
+    startOnAdditionalArrival: 1
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 0

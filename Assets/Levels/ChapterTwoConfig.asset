@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96b45686408047841be7d945af9acb94, type: 3}
   m_Name: ChapterTwoConfig
   m_EditorClassIdentifier: Assembly-CSharp::ChapterConfig
-  chapterName: Going Up
+  campaignId: ch02
+  chapterName: A Fresh Start
   levelCount: 6
   baseGeneratorSettings: {fileID: 11400000, guid: b0fb90e3449d7d14fa35f37e2774b1ef, type: 2}
   difficultySteps:
@@ -67,6 +68,31 @@ MonoBehaviour:
     unlockAdjacencyRules: 0
     unlockBehaviorTraits: 0
     unlockGuestRequirements: 1
-  chapterIntroductionId: 
-  chapterIntroduction: {fileID: 0}
+  chapterIntroductionId: ch02_intro
+  chapterIntroduction: {fileID: 11400000, guid: d159336e833fad74dbadb8dcd580fde3, type: 2}
   tutorials: []
+  interactiveTutorials:
+  - sequence: {fileID: 11400000, guid: 41a3b75570cda444fabf96f6c7c6f78b, type: 2}
+    trigger: 0
+    level: 1
+    condition: 2
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1
+  - sequence: {fileID: 11400000, guid: a0fa313e639125747888c8dfe5193af1, type: 2}
+    trigger: 0
+    level: 1
+    condition: 14
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1
+  - sequence: {fileID: 11400000, guid: c0a0e527c3d302d4b807b6f74d1de6e7, type: 2}
+    trigger: 0
+    level: 3
+    condition: 12
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1

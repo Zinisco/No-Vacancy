@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d22778bf57e3fca41942264a944f8db6, type: 3}
+  m_Name: Chapter Four Dialogue
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
+  lines:
+  - text: Three floors. All open again.
+    voiceClip: {fileID: 0}
+  - text: Never thought I'd see the day.
+    voiceClip: {fileID: 0}
+  - text: I showed your mother some pictures this morning.
+    voiceClip: {fileID: 0}
+  - text: She spent ages looking through them. Pointing out little things I'd completely
+      forgotten about.
+    voiceClip: {fileID: 0}
+  - text: That wallpaper in the upstairs hallway, for instance.
+    voiceClip: {fileID: 0}
+  - text: Did you know it took us three weekends to put that up?
+    voiceClip: {fileID: 0}
+  - text: Mostly because neither of us knew what we were doing.
+    voiceClip: {fileID: 0}
+  - text: Your mother and I used to sit behind that reception desk after everyone
+      had gone to bed.
+    voiceClip: {fileID: 0}
+  - text: We'd talk about all the things we wanted to do with the hotel someday.
+    voiceClip: {fileID: 0}
+  - text: A swimming pool. Somewhere nice for our guests to have breakfast.
+    voiceClip: {fileID: 0}
+  - text: Maybe a coffee machine that didn't sound like a lawnmower.
+    voiceClip: {fileID: 0}
+  - text: Somehow, there was always something else that needed fixing first.
+    voiceClip: {fileID: 0}
+  - text: But look at you. You've got the whole place running again.
+    voiceClip: {fileID: 0}
+  - text: Perhaps it's time we started thinking about some of those old dreams.
+    voiceClip: {fileID: 0}
+  - text: Or maybe you've got a few ideas of your own.
+    voiceClip: {fileID: 0}
+  - text: Whatever you decide, your mother and I are behind you.
+    voiceClip: {fileID: 0}
+  - text: Love you, kiddo.
+    voiceClip: {fileID: 0}

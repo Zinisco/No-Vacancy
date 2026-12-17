@@ -27,6 +27,13 @@ public class TooltipTraitRowUI : MonoBehaviour
         }
     }
 
+    public void SetRowHeight(float height)
+    {
+        ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        if (iconImage != null)
+            iconImage.rectTransform.sizeDelta = Vector2.one * Mathf.Min(28f, height - 2f);
+    }
+
     public void SetData(Sprite icon, string label)
     {
         if (iconImage != null)

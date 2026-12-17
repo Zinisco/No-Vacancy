@@ -12,7 +12,7 @@ internal static class TutorialTargetResolver
         if (target.kind == TutorialTargetKind.Reception)
             return One(hand.GetHandContainer() as RectTransform);
         if (target.kind == TutorialTargetKind.WaitingGuests)
-            return One(panel.WaitingLabel);
+            return board.TutorialWaitingCount > 0 ? One(panel.WaitingLabel) : System.Array.Empty<RectTransform>();
         if (target.kind == TutorialTargetKind.Submit)
             return One(board.TutorialSubmit);
         if (target.kind == TutorialTargetKind.Staircases)
@@ -25,6 +25,26 @@ internal static class TutorialTargetResolver
         if (target.kind == TutorialTargetKind.RoomAmenity)
             return rooms.Where(r => !r.IsElevator && r.HasTrait(target.trait)).Select(r =>
                 target.part == TutorialTargetPart.MatchingIcon ? r.TutorialAmenity(target.trait) : r.transform as RectTransform);
+        if (target.kind == TutorialTargetKind.FloorRooms)
+            return rooms.Where(r => r.CanAcceptGuest && r.MatchesFloorPreference(target.floor))
+                .Select(r => r.transform as RectTransform);
+        if (target.kind == TutorialTargetKind.ExampleNeighbors)
+        {
+            // Illustrate geometry independently of guest assignments or a solution.
+            var open = rooms.Where(r => r.CanAcceptGuest).ToList();
+            foreach (var origin in open)
+            {
+                var beside = open.FirstOrDefault(origin.IsAdjacentTo);
+                if (beside == null)
+                    continue;
+                if (target.neighbors == TutorialNeighbors.Beside)
+                    return new[] { origin.transform as RectTransform, beside.transform as RectTransform };
+                var vertical = open.FirstOrDefault(r => r.FloorIndex != origin.FloorIndex && origin.IsNoiseAdjacentTo(r));
+                if (vertical != null)
+                    return new[] { origin.transform as RectTransform, beside.transform as RectTransform, vertical.transform as RectTransform };
+            }
+            return System.Array.Empty<RectTransform>();
+        }
         if (target.kind == TutorialTargetKind.NeighborRooms)
         {
             var source = target.useBehaviorSource
@@ -46,6 +66,14 @@ internal static class TutorialTargetResolver
 
         var assigned = rooms.Select(r => r.CurrentCard).Where(card => card != null);
         IEnumerable<GuestCard> available = hand.GetCards().Concat(assigned);
+        if (target.kind == TutorialTargetKind.RequestedGuest)
+        {
+            var request = available.SelectMany(c => c.AdjacencyPreferences)
+                .FirstOrDefault(p => p.type == GuestAdjacencyPreferenceType.WantsNamedGuestNeighbor);
+            return request == null ? System.Array.Empty<RectTransform>() :
+                available.Where(c => PuzzleRules.MatchesNeighborName(request.targetGuestName, c.DisplayName))
+                    .SelectMany(c => c.TutorialHighlights(target));
+        }
         var guests = target.kind switch
         {
             TutorialTargetKind.ReceptionGuest => lastArrival != null && hand.Contains(lastArrival)
@@ -71,4 +99,3 @@ internal static class TutorialTargetResolver
             yield return value;
     }
 }
-

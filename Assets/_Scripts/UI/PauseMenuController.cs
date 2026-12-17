@@ -57,6 +57,7 @@ public class PauseMenuController : MonoBehaviour
             return;
         }
         Instance = this;
+        RestorePointer();
 
         HideRestartPrompt();
 
@@ -212,19 +213,31 @@ public class PauseMenuController : MonoBehaviour
 
     // ---------- Pause / Unpause ----------
 
+    private static void RestorePointer()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (focused)
+            RestorePointer();
+    }
+
     public void TogglePauseGame()
     {
         if (DialogueManager.BlocksGameInput || TutorialController.BlocksPause)
             return;
 
+        RestorePointer();
         isGamePaused = !isGamePaused;
 
         if (isGamePaused)
         {
             Time.timeScale = 0f;
             pauseMenuRoot.SetActive(true);
-            Cursor.visible = true;
-            Cursor.lockState = CursorLockMode.None;
+            FindFirstObjectByType<GameManager>()?.CancelActiveDrag();
             EventSystem.current?.SetSelectedGameObject(firstSelected);
             OnGamePaused?.Invoke(this, EventArgs.Empty);
         }
@@ -233,8 +246,7 @@ public class PauseMenuController : MonoBehaviour
             Time.timeScale = 1f;
             pauseMenuRoot.SetActive(false);
             settingsMenu.SetActive(false);
-            Cursor.visible = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            EventSystem.current?.SetSelectedGameObject(null);
 
             HideRestartPrompt();
             HideQuitPrompt();

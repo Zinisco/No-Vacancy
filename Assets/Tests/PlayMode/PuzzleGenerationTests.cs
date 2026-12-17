@@ -247,6 +247,7 @@ public partial class PuzzleGenerationTests
     {
         var settings = NewGeneratorSettings();
         var chapter = NewAsset("ChapterConfig");
+        Set(chapter, "campaignId", "failure");
         Set(chapter, "chapterName", "Failure fixture");
         Set(chapter, "baseGeneratorSettings", settings);
         Set(chapter, "levelCount", 2);
@@ -435,6 +436,15 @@ public partial class PuzzleGenerationTests
         return card;
     }
 
+    private static void PrepareHandTest(Component progress)
+    {
+        Assert.That(Get(progress, "isPlaytest"), Is.True);
+        // Exercise unrestricted hand input in an isolated playtest after all lessons.
+        foreach (object chapter in (IList)Get(LoadChapterCatalog(), "chapters"))
+            foreach (object entry in (IList)Get(chapter, "interactiveTutorials"))
+                DialogueCall(progress, "MarkDialogueCompleted", Get(Get(entry, "sequence"), "id"));
+    }
+
     [UnityTest]
     public IEnumerator CardOperationsPreserveStateAndCampaignProgress()
     {
@@ -446,6 +456,9 @@ public partial class PuzzleGenerationTests
         int[] campaignBefore = Campaign();
 
         yield return SceneManager.LoadSceneAsync("GameScene");
+        yield return WaitFor(() => ActiveProgress() != null && (bool)Get(ActiveProgress(), "isPlaytest"),
+            "Direct playtest before tutorials");
+        PrepareHandTest(ActiveProgress());
         Component board = null;
         yield return WaitFor(() =>
         {
@@ -687,6 +700,7 @@ public partial class PuzzleGenerationTests
             for (int chapter = 0; chapter < 3; chapter++)
             {
                 int finalLevel = chapter * 6 + 5;
+                PlayerPrefs.DeleteKey(prefix + "CampaignRecords"); // Import a legacy checkpoint.
                 PlayerPrefs.SetInt(levelKey, finalLevel);
                 PlayerPrefs.SetInt(seedKey, 101);
                 Call(progress, "ContinueGame");
@@ -696,6 +710,7 @@ public partial class PuzzleGenerationTests
                 object last = Puzzle();
                 yield return null;
 
+                Call(progress, "CompleteCurrentLevel", 1);
                 Call(progress, "ContinueToNextLevel");
                 Assert.That(Puzzle(), Is.Not.SameAs(last));
                 Assert.That(Get(progress, "currentChapterIndex"), Is.EqualTo(chapter + 1));
@@ -710,7 +725,9 @@ public partial class PuzzleGenerationTests
             PlayerPrefs.DeleteKey(levelKey);
             PlayerPrefs.DeleteKey(seedKey);
             PlayerPrefs.DeleteKey(unlockKey);
-            PlayerPrefs.DeleteKey(prefix + "LevelStars_0");
+            PlayerPrefs.DeleteKey(prefix + "CampaignRecords");
+            foreach (int i in new[] { 0, 5, 11, 17 })
+                PlayerPrefs.DeleteKey(prefix + "LevelStars_" + i);
             PlayerPrefs.Save();
             UnityEngine.Random.state = originalRandom;
             if (progress != null)
@@ -789,6 +806,7 @@ public partial class PuzzleGenerationTests
         yield return SceneManager.LoadSceneAsync("MainMenu");
         var progress = ActiveProgress();
         Set(progress, "isPlaytest", true);
+        PrepareHandTest(progress);
         progress.GetType().GetMethod("LoadGeneratedLevel", PrivateInstance)
             .Invoke(progress, new object[] { 3, 4, 1097, false, false });
         Component board = null;

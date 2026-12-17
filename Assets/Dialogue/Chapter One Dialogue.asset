@@ -12,4 +12,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d22778bf57e3fca41942264a944f8db6, type: 3}
   m_Name: Chapter One Dialogue
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
-  lines: []
+  lines:
+  - text: Hey, kiddo! You made it alright?
+    voiceClip: {fileID: 0}
+  - text: Sorry I couldn't be there to meet you. Your mom's had a bit of a rough
+      morning, so I thought I'd stay with her.
+    voiceClip: {fileID: 0}
+  - text: She's resting now, though. She wanted me to remind you to water the plants
+      in the lobby.
+    voiceClip: {fileID: 0}
+  - text: Apparently, she doesn't trust either of us with those things.
+    voiceClip: {fileID: 0}
+  - text: So... what do you think of the old place?
+    voiceClip: {fileID: 0}
+  - text: Not quite how you remember it, huh?
+    voiceClip: {fileID: 0}
+  - text: I've had to close a few rooms, and that stubborn old elevator finally gave
+      up on me.
+    voiceClip: {fileID: 0}
+  - text: I kept telling myself I'd get around to fixing everything, but... well,
+      life's been a little different lately.
+    voiceClip: {fileID: 0}
+  - text: You know, when your mother and I first opened the hotel, we only had three
+      rooms ready.
+    voiceClip: {fileID: 0}
+  - text: We had a secondhand reception desk, a coffee machine that barely worked,
+      and absolutely no idea what we were doing.
+    voiceClip: {fileID: 0}
+  - text: But we were happy.
+    voiceClip: {fileID: 0}
+  - text: Every time someone walked through that front door, your mother greeted
+      them like she'd known them her whole life.
+    voiceClip: {fileID: 0}
+  - text: I think that's what made this place so special.
+    voiceClip: {fileID: 0}
+  - text: Anyway, enough of my rambling.
+    voiceClip: {fileID: 0}
+  - text: I've got a couple of guests booked for today. Nothing you can't handle.
+    voiceClip: {fileID: 0}
+  - text: Don't worry about getting everything back to the way it was. Just take
+      it one guest at a time.
+    voiceClip: {fileID: 0}
+  - text: And if you need anything, I'm only a phone call away.
+    voiceClip: {fileID: 0}
+  - text: Your mom and I are really proud of you, you know.
+    voiceClip: {fileID: 0}
+  - text: Alright. I'll let you get settled.
+    voiceClip: {fileID: 0}
+  - text: Welcome home, kiddo.
+    voiceClip: {fileID: 0}

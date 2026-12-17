@@ -20,8 +20,17 @@ internal sealed class TutorialPanelUI
 
     internal RectTransform WaitingLabel => waiting.rectTransform;
 
-    internal TutorialPanelUI(Canvas parent, Action onNext, Action onSkip)
+    private readonly bool nearReception;
+
+    internal void SetDragging(bool dragging)
     {
+        // Keep the board visible throughout the drag, including the card under the pointer.
+        panel.gameObject.SetActive(!dragging);
+    }
+
+    internal TutorialPanelUI(Canvas parent, Action onNext, Action onSkip, bool nearReception)
+    {
+        this.nearReception = nearReception;
         root = Rect("Interactive Tutorial", parent.transform);
         Stretch(root);
         var canvas = root.gameObject.AddComponent<Canvas>();
@@ -35,6 +44,13 @@ internal sealed class TutorialPanelUI
         panel.pivot = new Vector2(0.5f, 1f);
         panel.anchoredPosition = new Vector2(0f, -8f);
         panel.sizeDelta = new Vector2(1080f, 98f);
+        if (nearReception)
+        {
+            // Single-floor hotels leave a clear band between the rooms and reception.
+            panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.38f);
+            panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+        }
         Paint(panel, new Color32(31, 46, 69, 250));
 
         speaker = Label("Speaker", panel, 22f, 18f, -4f, 180f, 27f);
@@ -43,8 +59,18 @@ internal sealed class TutorialPanelUI
         hint = Label("Instruction", panel, 16f, 525f, -5f, 302f, 24f);
         hint.alignment = TextAlignmentOptions.TopRight;
 
+        if (nearReception)
+        {
+            speaker.fontSize = 29;
+            speaker.color = new Color32(255, 220, 151, 255);
+            Place(speaker.rectTransform, 26, -10, 190, 38);
+            Place(hint.rectTransform, 334, -11, 465, 34);
+            hint.fontSize = 22;
+        }
         viewport = Rect("Dialogue viewport", panel);
         Place(viewport, 18f, -30f, 796f, 61f);
+        if (nearReception)
+            Place(viewport, 26, -52, 784, 126);
         Paint(viewport, Color.clear, true);
         viewport.gameObject.AddComponent<RectMask2D>();
         scroll = viewport.gameObject.AddComponent<ScrollRect>();
@@ -52,6 +78,12 @@ internal sealed class TutorialPanelUI
         scroll.movementType = ScrollRect.MovementType.Clamped;
         scroll.scrollSensitivity = 24f;
         body = Label("Dialogue", viewport, 20f, 0f, 0f, 790f, 61f);
+        if (nearReception)
+        {
+            Place(body.rectTransform, 0, 0, 780, 126);
+            body.fontSize = 26;
+            body.lineSpacing = 3;
+        }
         body.textWrappingMode = TextWrappingModes.Normal;
         scroll.viewport = viewport;
         scroll.content = body.rectTransform;
@@ -66,6 +98,10 @@ internal sealed class TutorialPanelUI
         speaker.text = name;
         body.text = text;
         float height = body.GetPreferredValues(text, body.rectTransform.rect.width, 0f).y;
+        // Allow a third line inside the measured gap above the hotel. Longer previews still scroll.
+        float extra = height > 61f ? 9f : 0f;
+        panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, nearReception ? 190f : 98f + extra);
+        viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, nearReception ? 126f : 61f + extra);
         body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(viewport.rect.height, height));
         body.rectTransform.anchoredPosition = Vector2.zero;
         scroll.vertical = height > viewport.rect.height;
@@ -77,7 +113,7 @@ internal sealed class TutorialPanelUI
     {
         next.gameObject.SetActive(canAdvance);
         hint.text = scroll.vertical ? "Scroll to read more" : actionHint;
-        waiting.text = $"Waiting guests: {waitingGuests}";
+        waiting.text = waitingGuests > 0 ? $"{waitingGuests} waiting to check in" : "";
     }
 
     internal void SetHighlights(IReadOnlyList<RectTransform> targets)
@@ -145,13 +181,13 @@ internal sealed class TutorialPanelUI
     private Button Control(string name, float x, Action callback)
     {
         var rect = Rect(name, panel);
-        Place(rect, x, -39f, 106f, 43f);
+        Place(rect, x, nearReception ? -69f : -39f, 106f, nearReception ? 54f : 43f);
         var image = Paint(rect, new Color32(242, 237, 227, 255), true);
         var button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(() => callback());
-        var label = Label("Label", rect, 19f, 0f, 0f, 106f, 43f);
+        var label = Label("Label", rect, nearReception ? 23f : 19f, 0f, 0f, 106f, nearReception ? 54f : 43f);
         label.color = new Color32(31, 46, 69, 255);
         label.alignment = TextAlignmentOptions.Center;
         label.text = name;
@@ -204,4 +240,3 @@ internal sealed class TutorialPanelUI
         rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 }
-

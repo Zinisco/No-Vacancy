@@ -30,8 +30,12 @@ public class TraitTooltipPanel : MonoBehaviour
     private RectTransform panel;
     private RectTransform content;
     private ScrollRect scroll;
+    private RectTransform lowestRoom;
     private int shownRows;
+
+    internal void SetHotelBoundary(RectTransform room) => lowestRoom = room;
     private Rect lastSafeArea;
+    private bool recheckAfterLayout;
 
     private void Awake()
     {
@@ -63,7 +67,7 @@ public class TraitTooltipPanel : MonoBehaviour
         else
             subtitle = "Amenities";
 
-        ShowRoomContent(title, subtitle, room.Traits);
+        ShowRoomContent(title, subtitle, room.IsClosed ? null : room.Traits);
     }
 
     public void ShowGuest(GuestCard guest)
@@ -108,7 +112,7 @@ public class TraitTooltipPanel : MonoBehaviour
 
         if (traits != null)
             foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
-                AddTraitRow(trait, guestPreference: true);
+                AddTraitRow(trait);
 
         if (floorPreferences != null)
             foreach (FloorPreference preference in floorPreferences)
@@ -149,7 +153,7 @@ public class TraitTooltipPanel : MonoBehaviour
             return;
 
         panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.zero;
-        ConfigureHeader(titleText, -6f, 40f);
+        ConfigureHeader(titleText, -4f, 43f);
         ConfigureHeader(subtitleText, -47f, 28f);
 
         var viewportObject = new GameObject("Tooltip Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -215,7 +219,21 @@ public class TraitTooltipPanel : MonoBehaviour
 
         float safeWidth = Mathf.Max(1f, max.x - min.x - 2f * Padding);
         float safeHeight = Mathf.Max(1f, max.y - min.y - 2f * Padding);
-        float rowsHeight = shownRows * RowHeight;
+        // Keep the compact panel below the hotel, including on three-floor layouts.
+        if (lowestRoom != null)
+        {
+            var corners = new Vector3[4];
+            lowestRoom.GetWorldCorners(corners);
+            float clearance = parent.InverseTransformPoint(corners[0]).y - min.y - 2f * Padding;
+            if (clearance > HeaderHeight + RowHeight + Padding)
+                safeHeight = Mathf.Min(safeHeight, clearance);
+        }
+        // Use one uniform pitch for all labels. Scroll only if even compact rows cannot fit.
+        float pitch = Mathf.Clamp((safeHeight - HeaderHeight - Padding) / Mathf.Max(1, shownRows), 22f, RowHeight);
+        foreach (Transform row in content)
+            if (row.gameObject.activeSelf)
+                row.GetComponent<TooltipTraitRowUI>().SetRowHeight(pitch);
+        float rowsHeight = shownRows * pitch;
         panel.anchoredPosition = min - parent.rect.min + Vector2.one * Padding;
         panel.sizeDelta = new Vector2(Mathf.Min(300f, safeWidth),
             Mathf.Min(HeaderHeight + rowsHeight + Padding, safeHeight));
@@ -223,7 +241,7 @@ public class TraitTooltipPanel : MonoBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         if (scroll != null)
         {
-            scroll.vertical = rowsHeight > scroll.viewport.rect.height;
+            scroll.vertical = rowsHeight > scroll.viewport.rect.height + 0.01f;
             if (resetScroll || !scroll.vertical)
             {
                 scroll.StopMovement();
@@ -234,19 +252,22 @@ public class TraitTooltipPanel : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (root != null && root.activeInHierarchy && Screen.safeArea != lastSafeArea)
+        if (root == null || !root.activeInHierarchy)
+            return;
+
+        // On resize the hotel grid can settle a frame after the safe area changes.
+        bool resized = Screen.safeArea != lastSafeArea;
+        if (resized || recheckAfterLayout)
             ResizeToContent(false);
+        recheckAfterLayout = resized;
     }
 
-    private void AddTraitRow(RoomTrait trait, bool guestPreference = false)
+    private void AddTraitRow(RoomTrait trait)
     {
         TooltipTraitRowUI row = Instantiate(rowPrefab, rowContainer);
         shownRows++;
         Sprite icon = traitIconDatabase != null ? traitIconDatabase.GetIcon(trait) : null;
-        string label = trait == RoomTrait.NearStairs
-            ? (guestPreference ? "Prefers a room near the stairs." : "Near Stairs — Beside a staircase")
-            : RoomTraitUtility.GetDisplayName(trait);
-        row.SetData(icon, label);
+        row.SetData(icon, RoomTraitUtility.GetDisplayName(trait));
     }
 
     private void AddFloorPreferenceRow(FloorPreference preference)

@@ -194,7 +194,8 @@ public class RoomSlot : MonoBehaviour,
     public void OnPointerEnter(PointerEventData eventData)
     {
         // Make the room grow slightly.
-        targetScale = baseScale * hoverScale;
+        if (!IsClosed)
+            targetScale = baseScale * hoverScale;
     }
 
     // Called when the mouse leaves this room.
@@ -262,9 +263,19 @@ public class RoomSlot : MonoBehaviour,
         image.raycastTarget = false;
     }
 
+    private static bool IsHeaderTrait(RoomTrait trait) =>
+        trait != RoomTrait.NearElevator && trait != RoomTrait.NearStairs;
+
+    private List<RoomTrait> HeaderTraits() =>
+        RoomTraitUtility.InDisplayOrder(traits).Where(IsHeaderTrait).ToList();
+
     internal RectTransform TutorialAmenity(RoomTrait trait)
     {
-        int index = RoomTraitUtility.InDisplayOrder(traits).ToList().IndexOf(trait);
+        // Proximity has no header icon. Highlight the applicable room instead.
+        if (!IsHeaderTrait(trait))
+            return CanAcceptGuest && HasTrait(trait) ? transform as RectTransform : null;
+
+        int index = HeaderTraits().IndexOf(trait);
         return traitIconContainer != null && index >= 0 && index < traitIconContainer.childCount
             ? traitIconContainer.GetChild(index) as RectTransform : null;
     }
@@ -334,19 +345,20 @@ public class RoomSlot : MonoBehaviour,
         if (IsElevator)
             return;
 
+        var visible = HeaderTraits();
         if (traitIconContainer.TryGetComponent(out HorizontalLayoutGroup row) &&
             traitIconContainer is RectTransform rowRect &&
             traitIconPrefab.transform is RectTransform iconRect &&
-            traits.Count > 1)
+            visible.Count > 1)
         {
             normalTraitIconSpacing ??= row.spacing;
             float usableWidth = rowRect.rect.width - row.padding.horizontal;
-            float fittingSpacing = (usableWidth - iconRect.rect.width * traits.Count) / (traits.Count - 1);
+            float fittingSpacing = (usableWidth - iconRect.rect.width * visible.Count) / (visible.Count - 1);
             row.spacing = Mathf.Clamp(fittingSpacing, 0f, normalTraitIconSpacing.Value);
         }
 
-        // Create one icon for each room trait.
-        foreach (RoomTrait trait in RoomTraitUtility.InDisplayOrder(traits))
+        // Create one icon for each visible amenity.
+        foreach (RoomTrait trait in visible)
         {
 
             // Spawn the icon prefab inside the icon container.
@@ -379,6 +391,23 @@ public class RoomSlot : MonoBehaviour,
         bool unavailable =
      availability != RoomAvailability.Open ||
      IsBrokenElevator;
+
+        if (!IsElevator)
+        {
+            if (traitIconContainer != null)
+                traitIconContainer.gameObject.SetActive(!IsClosed);
+            var placement = transform.Find("GuestPlacementArea");
+            if (placement != null)
+                placement.gameObject.SetActive(!IsClosed);
+            if (roomNumberText != null)
+            {
+                var header = roomNumberText.transform.parent.Find("Image");
+                if (header != null && header.TryGetComponent<Image>(out var background))
+                    background.color = IsClosed ? new Color32(68, 78, 91, 255) : Color.white;
+                roomNumberText.color = IsClosed ? Color.white : new Color32(31, 46, 66, 255);
+                roomNumberText.rectTransform.anchoredPosition = new Vector2(0, IsClosed ? 0 : 14);
+            }
+        }
 
         if (closedOverlay != null)
             closedOverlay.SetActive(unavailable);

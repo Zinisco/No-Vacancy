@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96b45686408047841be7d945af9acb94, type: 3}
   m_Name: ChapterThreeConfig
   m_EditorClassIdentifier: Assembly-CSharp::ChapterConfig
-  chapterName: Who's Next Door?
+  campaignId: ch03
+  chapterName: Signs of Life
   levelCount: 6
   baseGeneratorSettings: {fileID: 11400000, guid: d7c29995e1f1b1347bf00f345e9bc37b, type: 2}
   difficultySteps:
@@ -55,3 +56,31 @@ MonoBehaviour:
     unlockAdjacencyRules: 0
     unlockBehaviorTraits: 0
     unlockGuestRequirements: 0
+  chapterIntroductionId: ch03_intro
+  chapterIntroduction: {fileID: 11400000, guid: 9e3a05c68080aaf42ba68dbd0f49b9fb, type: 2}
+  tutorials: []
+  interactiveTutorials:
+  - sequence: {fileID: 11400000, guid: 8048284264eabc941b8a4f7aaa24ab73, type: 2}
+    trigger: 0
+    level: 1
+    condition: 5
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1
+  - sequence: {fileID: 11400000, guid: 24f0efc77c20c9f4f97fa0df8e14c75e, type: 2}
+    trigger: 0
+    level: 3
+    condition: 6
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1
+  - sequence: {fileID: 11400000, guid: 4d4aee5eda4789846bcc326fcdcd5fb3, type: 2}
+    trigger: 0
+    level: 5
+    condition: 7
+    startOnAdditionalArrival: 0
+    previewOnly: 1
+    continueInLaterChapters: 1
+    requireOpeningTarget: 1

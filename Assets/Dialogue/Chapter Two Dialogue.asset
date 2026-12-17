@@ -12,4 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d22778bf57e3fca41942264a944f8db6, type: 3}
   m_Name: Chapter Two Dialogue
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
-  lines: []
+  lines:
+  - text: Well, would you look at that! You finally got that old elevator working.
+    voiceClip: {fileID: 0}
+  - text: I was beginning to think we'd have to turn it into a storage cupboard.
+    voiceClip: {fileID: 0}
+  - text: You know, you were about six when we opened the second floor.
+    voiceClip: {fileID: 0}
+  - text: You insisted on being the very first person to ride the elevator.
+    voiceClip: {fileID: 0}
+  - text: Must've gone up and down twenty times that afternoon.
+    voiceClip: {fileID: 0}
+  - text: Your mother thought it was adorable. I was just worried about the electricity
+      bill.
+    voiceClip: {fileID: 0}
+  - text: I showed her a few pictures of the hotel yesterday.
+    voiceClip: {fileID: 0}
+  - text: She noticed you'd opened up some of the old rooms again.
+    voiceClip: {fileID: 0}
+  - text: She spent the rest of the evening telling me stories about the guests who
+      used to stay in them.
+    voiceClip: {fileID: 0}
+  - text: It was nice seeing her smile like that.
+    voiceClip: {fileID: 0}
+  - text: Anyway, with the second floor open, I imagine you're going to be a little
+      busier.
+    voiceClip: {fileID: 0}
+  - text: Don't forget to take some time for yourself, alright?
+    voiceClip: {fileID: 0}
+  - text: The hotel can wait five minutes while you have a cup of tea.
+    voiceClip: {fileID: 0}
+  - text: Love you, kiddo. Talk soon.
+    voiceClip: {fileID: 0}

@@ -1,0 +1,113 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e81c95da13200c4ab238038b74017b3, type: 3}
+  m_Name: Pets and Allergies Tutorial
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialSequence
+  id: ch03_pets
+  speaker: Dad
+  steps:
+  - text: Looks like some of our guests have brought their furry little friends along.
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 2
+      part: 0
+      trait: 0
+      behavior: 2
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 2
+      part: 1
+      trait: 0
+      behavior: 2
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 8
+      part: 1
+      trait: 8
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+  - text: Your mother always kept a jar of dog treats behind the reception desk.
+      I wonder if it's still there.
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets: []
+  - text: Just remember that some guests have allergies, so try not to put them right
+      beside anyone traveling with a pet.
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 4
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 3
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 4
+      part: 1
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 3
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 0
+    - kind: 17
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 0
+      useBehaviorSource: 0
+      all: 1
+  - text: And our four-legged guests can be a little noisy, too.
+    voice: {fileID: 0}
+    completion: 0
+    interaction: 0
+    requireTarget: 0
+    targets:
+    - kind: 17
+      part: 0
+      trait: 0
+      behavior: 0
+      requirement: 0
+      adjacency: 0
+      floor: 0
+      neighbors: 3
+      useBehaviorSource: 0
+      all: 1

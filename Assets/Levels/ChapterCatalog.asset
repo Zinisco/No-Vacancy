@@ -17,3 +17,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 14042a119c65946498d06fbb48e3f665, type: 2}
   - {fileID: 11400000, guid: 458d7fba1ba1ea4429b7a2b5ee13b495, type: 2}
   - {fileID: 11400000, guid: 0fdbc873229f39d45bca30fba7c1e1ae, type: 2}
+  completionChapterId: ch04
+  completionHeading: Act I Complete
+  completionMessage: You've restored the original hotel!
+  narrativeEnding: 0
+  endingDialogueId:
+  endingDialogue: {fileID: 0}

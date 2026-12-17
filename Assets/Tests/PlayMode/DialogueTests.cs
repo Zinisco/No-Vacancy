@@ -52,7 +52,12 @@ public partial class PuzzleGenerationTests
             .Select(chapter => Track(UnityEngine.Object.Instantiate(chapter))).ToArray();
         IList entries = (IList)Get(catalog, "chapters");
         for (int i = 0; i < chapters.Length; i++)
+        {
+            // Each fixture supplies its own IDs, entries and trigger conditions.
+            SetChapterIntro(chapters[i], "", null);
+            ((IList)Get(chapters[i], "interactiveTutorials")).Clear();
             entries[i] = chapters[i];
+        }
         return (catalog, chapters);
     }
 
@@ -265,12 +270,14 @@ public partial class PuzzleGenerationTests
 
             // Simulate a save from the previous version, containing only the original level and seed keys.
             PlayerPrefs.DeleteKey(completionKey);
+            PlayerPrefs.DeleteKey(prefix + "CampaignRecords");
             PlayerPrefs.SetInt(prefix + "CurrentStoryLevel", 5);
             PlayerPrefs.SetInt(prefix + "CurrentPuzzleSeed", 101);
             Call(progress, "ContinueGame");
             Assert.That(QueuedDialogue(progress), Is.Empty);
             Assert.That((int)Get(progress, "currentPuzzleSeed"), Is.EqualTo(101));
             yield return null;
+            Call(progress, "CompleteCurrentLevel", 1);
             Call(progress, "ContinueToNextLevel");
             Assert.That(QueuedDialogue(progress), Is.EqualTo(new[] { "second-intro" }));
             yield return WaitFor(() => IsPlaying(ActiveDialogue()), "Chapter 2 intro");
@@ -278,7 +285,7 @@ public partial class PuzzleGenerationTests
         finally
         {
             RemoveProgress();
-            foreach (string key in new[] { "CurrentStoryLevel", "CurrentPuzzleSeed", "TutorialCompletion" })
+            foreach (string key in new[] { "CurrentStoryLevel", "CurrentPuzzleSeed", "TutorialCompletion", "CampaignRecords", "HighestUnlockedLevel", "LevelStars_5" })
                 PlayerPrefs.DeleteKey(prefix + key);
             PlayerPrefs.Save();
         }
@@ -325,4 +332,3 @@ public partial class PuzzleGenerationTests
     }
 }
 #endif
-

@@ -67,18 +67,244 @@ public class LevelProgressManager : MonoBehaviour
         Destroy(gameObject);
     }
 
-    public void StartNewGame()
+    private const string RecordsKey = "CampaignRecords";
+    private bool replay;
+    public CampaignSession Session => isPlaytest ? CampaignSession.Inspector :
+        replay ? CampaignSession.Replay : CampaignSession.Campaign;
+    public int ActiveChapterIndex => currentChapterIndex;
+    public int ActiveLevelNumber => currentLevelIndex + 1;
+    public int ActiveSeed => currentPuzzleSeed;
+    public int ConfiguredLevelCount => GetTotalLevelCount();
+    public bool NarrativeCampaignCompleted => !isPlaytest && chapterCatalog != null &&
+        chapterCatalog.IsNarrativeBoundary && ConfiguredContentCompleted;
+    internal string SummaryHeading => chapterCatalog.Heading;
+    internal string SummaryMessage => chapterCatalog.Message;
+
+    // Only the scene handoff is transient. An unseen ending can be resumed after a restart.
+    private enum CompletionRoute { None, Ending, Summary }
+    private CompletionRoute completionRoute;
+    internal bool EndingRequested => completionRoute == CompletionRoute.Ending;
+    internal bool CanResumeEnding => chapterCatalog != null && chapterCatalog.Ending != null &&
+        NarrativeCampaignCompleted && !ReadTutorialCompletion().ids.Contains(chapterCatalog.EndingId);
+
+    internal bool ResumeEnding()
     {
-        LoadLevelAtFlatIndex(0, CreateNewSeed(), playIntro: true, saveProgress: true, resetTutorials: true);
+        if (completionRoute != CompletionRoute.None || !CanResumeEnding ||
+            !Application.CanStreamedLevelBeLoaded(gameplaySceneName))
+            return false;
+        replay = false;
+        completionRoute = CompletionRoute.Ending;
+        SceneManager.LoadScene(gameplaySceneName);
+        return true;
     }
 
-    public void ContinueGame()
+    internal System.Collections.IEnumerator PlayEnding(DialogueManager dialogue)
     {
-        int savedLevel = PlayerPrefs.GetInt(campaignSavePrefix + CurrentLevelKey, 0);
-        int savedSeed = PlayerPrefs.GetInt(campaignSavePrefix + PuzzleSeedKey, 0);
-        bool validSavedLevel = savedLevel >= 0 && savedLevel < GetTotalLevelCount();
-        LoadLevelAtFlatIndex(validSavedLevel ? savedLevel : 0, savedSeed == 0 ? CreateNewSeed() : savedSeed,
-            playIntro: true, saveProgress: savedSeed == 0 || !validSavedLevel);
+        var sequence = chapterCatalog.Ending;
+        string id = chapterCatalog.EndingId;
+        bool finished = false;
+        if (dialogue != null && sequence != null && dialogue.Play(sequence, () =>
+        {
+            MarkDialogueCompleted(id);
+            finished = true;
+        }))
+        {
+            while (dialogue != null && dialogue.IsPlaying)
+                yield return null;
+            if (!finished)
+            {
+                completionRoute = CompletionRoute.None;
+                SceneManager.LoadScene("MainMenu");
+                yield break;
+            }
+        }
+        ShowSummary();
+    }
+
+    private void ShowSummary()
+    {
+        completionRoute = CompletionRoute.Summary;
+        SceneManager.LoadScene("MainMenu");
+    }
+
+    internal bool ConsumeSummary()
+    {
+        bool show = completionRoute == CompletionRoute.Summary;
+        completionRoute = CompletionRoute.None;
+        return show && Session == CampaignSession.Campaign && ConfiguredContentCompleted;
+    }
+
+    public int CampaignMaximumStars => GetTotalLevelCount() * 5;
+    public int ChapterMaximumStars(int chapter) => ChapterLength(chapter) * 5;
+
+    internal int ChapterLength(int chapter) =>
+        chapter >= 0 && chapter < Chapters.Count && Chapters[chapter] != null
+            ? Mathf.Max(0, Chapters[chapter].levelCount) : 0;
+
+    private IEnumerable<(int chapter, int number)> ConfiguredLevels()
+    {
+        for (int c = 0; c < Chapters.Count; c++)
+            for (int n = 1; n <= ChapterLength(c); n++)
+                yield return (c, n);
+    }
+
+    // Read a detached copy. Queries and failed launches never commit migration.
+    private CampaignRecords ReadCampaign()
+    {
+        var ids = new HashSet<string>();
+        for (int c = 0; c < Chapters.Count; c++)
+            if (ChapterLength(c) > 0 && (string.IsNullOrWhiteSpace(Chapters[c].campaignId) ||
+                !ids.Add(Chapters[c].campaignId)))
+            {
+                Debug.LogError("Every playable chapter needs a unique campaign ID.");
+                return null;
+            }
+
+        string key = campaignSavePrefix + RecordsKey;
+        if (PlayerPrefs.HasKey(key))
+        {
+            if (CampaignRecords.TryRead(PlayerPrefs.GetString(key), out var records))
+                return records;
+
+            Debug.LogError("Cannot read campaign records. The saved campaign was left unchanged.");
+            return null;
+        }
+
+        var legacy = new CampaignRecords();
+        int total = GetTotalLevelCount();
+        int current = PlayerPrefs.GetInt(campaignSavePrefix + CurrentLevelKey, 0);
+        int highest = PlayerPrefs.GetInt(campaignSavePrefix + HighestUnlockedKey, 0);
+        int frontier = Mathf.Max(current >= 0 && current < total ? current : 0,
+            highest >= 0 && highest < total ? highest : 0);
+        int index = 0;
+        foreach (var (c, n) in ConfiguredLevels())
+        {
+            int stars = PlayerPrefs.GetInt(campaignSavePrefix + StarKeyPrefix + index);
+            if (stars < 1 || stars > 5)
+                stars = 0;
+            int seed = index == current ? PlayerPrefs.GetInt(campaignSavePrefix + PuzzleSeedKey) : 0;
+            bool completed = index < frontier || stars > 0;
+            if (completed || seed > 0)
+            {
+                var entry = legacy.Ensure(Chapters[c].campaignId, n);
+                entry.completed = completed;
+                entry.bestStars = stars;
+                entry.seed = Mathf.Max(0, seed);
+                entry.replacement = completed && seed <= 0;
+            }
+            index++;
+        }
+        return legacy;
+    }
+
+    private (int chapter, int number)? Destination(CampaignRecords records)
+    {
+        foreach (var (c, n) in ConfiguredLevels())
+            if (records.Find(Chapters[c].campaignId, n)?.completed != true)
+                return (c, n);
+        return null;
+    }
+
+    public (int chapter, int number)? CampaignDestination =>
+        ReadCampaign() is CampaignRecords data ? Destination(data) : null;
+    public bool ConfiguredContentCompleted => GetTotalLevelCount() > 0 &&
+        ReadCampaign() is CampaignRecords data && Destination(data) == null;
+
+    public CampaignLevelState GetLevelState(int chapter, int number)
+    {
+        if (number < 1 || number > ChapterLength(chapter))
+            return CampaignLevelState.Locked;
+        var data = ReadCampaign();
+        if (data == null)
+            return CampaignLevelState.Locked;
+        if (data.Find(Chapters[chapter].campaignId, number)?.completed == true)
+            return CampaignLevelState.Completed;
+        return Destination(data) == (chapter, number) ? CampaignLevelState.Available : CampaignLevelState.Locked;
+    }
+
+    private CampaignRecords.Entry Record(int chapter, int number) =>
+        number >= 1 && number <= ChapterLength(chapter)
+            ? ReadCampaign()?.Find(Chapters[chapter].campaignId, number) : null;
+
+    public int? BestStars(int chapter, int number) =>
+        Record(chapter, number) is { bestStars: > 0 } entry ? entry.bestStars : null;
+    public int? SavedSeed(int chapter, int number) =>
+        Record(chapter, number) is { seed: > 0 } entry ? entry.seed : null;
+    public bool UsesReplacementPuzzle(int chapter, int number) =>
+        Record(chapter, number)?.replacement == true;
+
+    private (int completed, int stars) Totals(int? chapter)
+    {
+        var data = ReadCampaign();
+        int count = 0, stars = 0;
+        foreach (var (c, n) in ConfiguredLevels())
+        {
+            if (chapter.HasValue && chapter != c)
+                continue;
+            var entry = data?.Find(Chapters[c].campaignId, n);
+            if (entry?.completed != true)
+                continue;
+            count++;
+            stars += entry.bestStars;
+        }
+        return (count, stars);
+    }
+
+    public int CompletedLevelCount => Totals(null).completed;
+    public int CampaignStars => Totals(null).stars;
+    public int ChapterStars(int chapter) => Totals(chapter).stars;
+    public int ChapterCompletedCount(int chapter) => Totals(chapter).completed;
+
+    public bool HasCampaign => PlayerPrefs.HasKey(campaignSavePrefix + RecordsKey) ||
+        PlayerPrefs.HasKey(campaignSavePrefix + CurrentLevelKey) ||
+        PlayerPrefs.HasKey(campaignSavePrefix + PuzzleSeedKey) ||
+        PlayerPrefs.HasKey(campaignSavePrefix + HighestUnlockedKey) ||
+        PlayerPrefs.HasKey(campaignSavePrefix + TutorialCompletionKey) ||
+        PlayerPrefs.HasKey(campaignSavePrefix + StarKeyPrefix + 0);
+
+    internal int ChapterCount => Chapters.Count;
+    internal string ChapterTitle(int chapter) => Chapters[chapter].chapterName;
+    internal (int chapter, int number)? DirectoryReturn { get; private set; }
+    internal void ClearDirectoryReturn() => DirectoryReturn = null;
+
+    public void StartNewGame() => TryStartNewGame();
+
+    internal bool TryStartNewGame()
+    {
+        if (isPlaytest || ReadCampaign() == null)
+            return false;
+        var fresh = new CampaignRecords();
+        var first = Destination(fresh);
+        return first.HasValue && Launch(fresh, first.Value.chapter, first.Value.number, reset: true);
+    }
+
+    public void ContinueGame() => TryContinue();
+
+    internal bool TryContinue()
+    {
+        if (isPlaytest || !HasCampaign)
+            return false;
+        var data = ReadCampaign();
+        var next = data == null ? null : Destination(data);
+        return next.HasValue && Launch(data, next.Value.chapter, next.Value.number);
+    }
+
+    public bool TryReplay(int chapter, int number)
+    {
+        if (isPlaytest || number < 1 || number > ChapterLength(chapter))
+            return false;
+        var data = ReadCampaign();
+        return data?.Find(Chapters[chapter].campaignId, number)?.completed == true &&
+            Launch(data, chapter, number, replayLevel: true);
+    }
+
+    private bool Launch(CampaignRecords data, int chapter, int number, bool replayLevel = false, bool reset = false)
+    {
+        var entry = data.Ensure(Chapters[chapter].campaignId, number);
+        if (entry.seed == 0 && replayLevel)
+            entry.replacement = true;
+        return CommitGeneratedLevel(chapter, number - 1, entry.seed > 0 ? entry.seed : CreateNewSeed(),
+            !replayLevel, true, reset, records: data, replayLevel: replayLevel);
     }
 
     public void RetryCurrentLevel()
@@ -108,65 +334,78 @@ public class LevelProgressManager : MonoBehaviour
             return;
         }
 
-        SaveBestStars(flatIndex, starsEarned);
-        UnlockNextLevel(flatIndex);
+        if (CurrentLevelConfig == null || starsEarned < 1 || starsEarned > 5)
+            return;
+        var records = ReadCampaign();
+        var entry = records?.Find(Chapters[currentChapterIndex].campaignId, ActiveLevelNumber);
+        if (entry == null || entry.seed != currentPuzzleSeed)
+            return;
+
+        entry.completed = true;
+        entry.bestStars = Mathf.Max(entry.bestStars, starsEarned);
+        PlayerPrefs.SetInt(campaignSavePrefix + StarKeyPrefix + flatIndex, entry.bestStars);
+        if (!replay)
+            PlayerPrefs.SetInt(campaignSavePrefix + HighestUnlockedKey, Mathf.Max(
+                PlayerPrefs.GetInt(campaignSavePrefix + HighestUnlockedKey),
+                Mathf.Min(flatIndex + 1, GetTotalLevelCount() - 1)));
+        SaveRecords(records);
     }
 
     public void ContinueToNextLevel()
     {
-        int nextFlatIndex = GetCurrentFlatLevelIndex() + 1;
-
-        if (nextFlatIndex >= GetTotalLevelCount() ||
-            (isPlaytest && currentLevelIndex + 1 >= Chapters[currentChapterIndex].levelCount))
+        if (completionRoute != CompletionRoute.None || DirectoryReturn.HasValue)
+            return;
+        if (isPlaytest)
         {
-            Debug.Log("All story levels completed!");
+            if (currentLevelIndex + 1 < ChapterLength(currentChapterIndex))
+                CommitGeneratedLevel(currentChapterIndex, currentLevelIndex + 1, CreateNewSeed(),
+                    playtestDialogueEnabled, false);
             return;
         }
 
-        LoadLevelAtFlatIndex(nextFlatIndex, CreateNewSeed(), playIntro: !isPlaytest || playtestDialogueEnabled, saveProgress: true);
-    }
-
-    private void LoadLevelAtFlatIndex(int flatIndex, int seed, bool playIntro, bool saveProgress, bool resetTutorials = false)
-    {
-        for (int chapterIndex = 0; chapterIndex < Chapters.Count; chapterIndex++)
+        var data = ReadCampaign();
+        if (data == null || CurrentLevelConfig == null ||
+            data.Find(Chapters[currentChapterIndex].campaignId, ActiveLevelNumber)?.completed != true)
+            return;
+        var next = Destination(data);
+        if (replay)
         {
-            int levelCount = Chapters[chapterIndex] != null ? Mathf.Max(0, Chapters[chapterIndex].levelCount) : 0;
-            if (flatIndex < levelCount)
-            {
-                CommitGeneratedLevel(chapterIndex, flatIndex, seed, playIntro, saveProgress, resetTutorials);
-                return;
-            }
-
-            flatIndex -= levelCount;
+            DirectoryReturn = (currentChapterIndex, ActiveLevelNumber);
+            SceneManager.LoadScene("MainMenu");
+            return;
         }
-
-        Debug.LogError("No chapter or level is configured for this progression entry.");
+        if (next.HasValue)
+            Launch(data, next.Value.chapter, next.Value.number);
+        else if (!ResumeEnding())
+            ShowSummary();
     }
 
     private void LoadGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro, bool saveProgress) =>
         CommitGeneratedLevel(chapterIndex, levelIndex, seed, playIntro, saveProgress);
 
-    private void CommitGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro,
-        bool saveProgress, bool resetTutorials = false, bool previewIntro = false, bool retry = false)
+    private bool CommitGeneratedLevel(int chapterIndex, int levelIndex, int seed, bool playIntro,
+        bool saveProgress, bool resetTutorials = false, bool previewIntro = false, bool retry = false,
+        CampaignRecords records = null, bool replayLevel = false)
     {
         if (chapterIndex < 0 || chapterIndex >= Chapters.Count || Chapters[chapterIndex] == null)
         {
             Debug.LogError("No chapter is configured for this progression entry.");
-            return;
+            return false;
         }
 
         ChapterConfig chapter = Chapters[chapterIndex];
         LevelGeneratorSettings settings = CreateSettingsForCurrentLevel(chapter, chapterIndex, levelIndex);
         if (settings == null)
-            return;
+            return false;
 
         LevelConfig generatedLevel;
+        int attempts;
         try
         {
-            if (!RuntimeLevelGenerator.TryGenerate(settings, seed, 300, out generatedLevel, out _, out string error))
+            if (!RuntimeLevelGenerator.TryGenerate(settings, seed, 300, out generatedLevel, out attempts, out string error))
             {
                 Debug.LogError($"Could not generate chapter '{chapter.chapterName}' level {levelIndex + 1}. {error}");
-                return;
+                return false;
             }
         }
         finally
@@ -174,25 +413,64 @@ public class LevelProgressManager : MonoBehaviour
             Destroy(settings);
         }
 
+        if (records != null)
+        {
+            // One seed drives the entire rejection loop. Bind it to the accepted ordered data.
+            var entry = records.Ensure(chapter.campaignId, levelIndex + 1);
+            string fingerprint = Hash128.Compute(JsonUtility.ToJson(generatedLevel)).ToString();
+            if (!string.IsNullOrEmpty(entry.fingerprint) && fingerprint != entry.fingerprint)
+            {
+                Destroy(generatedLevel);
+                Debug.LogError("Saved puzzle no longer matches generated content. Campaign unchanged.");
+                return false;
+            }
+            entry.seed = seed;
+            entry.acceptedAttempt = attempts;
+            entry.fingerprint = fingerprint;
+        }
+
+        if (!Application.CanStreamedLevelBeLoaded(gameplaySceneName))
+        {
+            Destroy(generatedLevel);
+            Debug.LogError("Gameplay scene is unavailable. Campaign unchanged.");
+            return false;
+        }
+
+        completionRoute = CompletionRoute.None;
+        DirectoryReturn = null;
         LevelConfig previousLevel = CurrentLevelConfig;
         currentChapterIndex = chapterIndex;
         currentLevelIndex = levelIndex;
         currentPuzzleSeed = seed;
         CurrentLevelConfig = generatedLevel;
         allowLevelDialogue = playIntro;
-        suppressInteractiveTutorials = retry;
+        replay = replayLevel;
+        suppressInteractiveTutorials = retry || replay;
         previewChapterIntroduction = previewIntro;
 
         if (resetTutorials && !isPlaytest)
+        {
             PlayerPrefs.DeleteKey(campaignSavePrefix + TutorialCompletionKey);
+            PlayerPrefs.DeleteKey(campaignSavePrefix + HighestUnlockedKey);
+            for (int i = 0; i < GetTotalLevelCount(); i++)
+                PlayerPrefs.DeleteKey(campaignSavePrefix + StarKeyPrefix + i);
+        }
 
-        if (saveProgress)
-            SaveCurrentProgress();
+        if (saveProgress && !isPlaytest && records != null)
+        {
+            if (!replay)
+            {
+                PlayerPrefs.SetInt(campaignSavePrefix + CurrentLevelKey, GetCurrentFlatLevelIndex());
+                PlayerPrefs.SetInt(campaignSavePrefix + PuzzleSeedKey, seed);
+            }
+            SaveRecords(records);
+        }
 
         if (previousLevel != null)
             Destroy(previousLevel);
 
         SceneManager.LoadScene(gameplaySceneName);
+        return true;
     }
 
     private LevelGeneratorSettings CreateSettingsForCurrentLevel(ChapterConfig chapter, int chapterIndex, int levelIndex)
@@ -333,17 +611,9 @@ public class LevelProgressManager : MonoBehaviour
         return Random.Range(1, int.MaxValue);
     }
 
-    private void SaveCurrentProgress()
+    private void SaveRecords(CampaignRecords records)
     {
-        if (isPlaytest)
-            return;
-
-        PlayerPrefs.SetInt(
-            campaignSavePrefix + CurrentLevelKey, GetCurrentFlatLevelIndex());
-
-        PlayerPrefs.SetInt(
-            campaignSavePrefix + PuzzleSeedKey, currentPuzzleSeed);
-
+        PlayerPrefs.SetString(campaignSavePrefix + RecordsKey, JsonUtility.ToJson(records));
         PlayerPrefs.Save();
     }
 
@@ -371,20 +641,6 @@ public class LevelProgressManager : MonoBehaviour
         }
 
         return index + currentLevelIndex;
-    }
-
-    private void SaveBestStars(int levelIndex, int starsEarned)
-    {
-        int currentBest = PlayerPrefs.GetInt(
-            campaignSavePrefix + StarKeyPrefix + levelIndex, 0);
-
-        if (starsEarned > currentBest)
-        {
-            PlayerPrefs.SetInt(
-                campaignSavePrefix + StarKeyPrefix + levelIndex, starsEarned);
-
-            PlayerPrefs.Save();
-        }
     }
 
     internal IReadOnlyList<ChapterDialogue> GetLevelDialogue()
@@ -447,25 +703,38 @@ public class LevelProgressManager : MonoBehaviour
         if (isPlaytest && testPreview != null && testPreview.IsPlayable && queued.Add(testPreview.id))
             result.Add(new InteractiveTutorialEntry { sequence = testPreview, level = level });
 
-        int milestone = chapter.ActiveMilestoneStart(level);
-        if (chapter.interactiveTutorials == null)
-            return result;
-
-        foreach (var entry in chapter.interactiveTutorials)
+        // Give this chapter's lessons priority over missed, explicitly continuing lessons.
+        for (int i = currentChapterIndex; i >= 0; i--)
         {
-            if (entry == null || entry.sequence == null || !entry.sequence.IsPlayable ||
-                !chapter.IsValidTutorialLevel(entry.trigger, entry.level) || entry.level > level ||
-                (entry.trigger == TutorialTrigger.Milestone && entry.level != milestone) ||
-                (entry.condition == TutorialMechanic.Always && entry.level != level) ||
-                !ChapterTutorial.IsPresent(entry.condition, CurrentLevelConfig) || !queued.Add(entry.sequence.id))
+            var source = Chapters[i];
+            if (source == null || source.interactiveTutorials == null)
                 continue;
-            result.Add(entry);
+            foreach (var entry in source.interactiveTutorials)
+            {
+                if (entry == null || entry.previewOnly || entry.sequence == null || !entry.sequence.IsPlayable ||
+                    !source.IsValidTutorialLevel(entry.trigger, entry.level))
+                    continue;
+                if (i != currentChapterIndex)
+                {
+                    if (!entry.continueInLaterChapters)
+                        continue;
+                }
+                else if (entry.level > level ||
+                    (entry.trigger == TutorialTrigger.Milestone && entry.level != chapter.ActiveMilestoneStart(level)) ||
+                    (entry.condition == TutorialMechanic.Always && !entry.startOnAdditionalArrival && entry.level != level))
+                    continue;
+
+                if (ChapterTutorial.IsPresent(entry.condition, CurrentLevelConfig) && queued.Add(entry.sequence.id))
+                    result.Add(entry);
+            }
         }
         return result;
     }
 
     internal void MarkDialogueCompleted(string id)
     {
+        if (replay)
+            return;
         if (isPlaytest)
         {
             playtestDialogueSeen.Add(id);
@@ -498,25 +767,6 @@ public class LevelProgressManager : MonoBehaviour
             // An invalid tutorial record must not prevent opening an otherwise valid campaign.
         }
         return new TutorialCompletion();
-    }
-
-    private void UnlockNextLevel(int currentLevel)
-    {
-        int nextLevel = currentLevel + 1;
-
-        if (nextLevel >= GetTotalLevelCount())
-            return;
-
-        int highestUnlocked = PlayerPrefs.GetInt(
-            campaignSavePrefix + HighestUnlockedKey, 0);
-
-        if (nextLevel > highestUnlocked)
-        {
-            PlayerPrefs.SetInt(
-                campaignSavePrefix + HighestUnlockedKey, nextLevel);
-
-            PlayerPrefs.Save();
-        }
     }
 
     public void StartTestLevel(ChapterConfig chapter, int levelNumber, bool skipIntro, bool previewIntro = false)

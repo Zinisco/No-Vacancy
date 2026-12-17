@@ -85,7 +85,8 @@ public class GameManager : MonoBehaviour
     internal int TutorialWaitingCount => guestQueue.Count;
     internal bool TutorialIdle => gameStarted && !isBusy && draggingCard == null;
     internal void RefreshTutorialPermissions() => RefreshSubmitButtonState();
-    internal void CancelTutorialDrag() => draggingCard?.OnCancel(null);
+    internal bool IsDragging => draggingCard != null;
+    internal void CancelActiveDrag() => draggingCard?.OnCancel(null);
 
     private bool gameStarted;
     private Coroutine openingDialogue;
@@ -100,6 +101,12 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         LevelProgressManager manager = LevelProgressManager.Instance;
+        if (manager != null && manager.EndingRequested)
+        {
+            // Reuse this scene's story canvas and voice source without starting a puzzle.
+            StartCoroutine(manager.PlayEnding(DialogueManager.Instance));
+            return;
+        }
 
         if (manager == null && testChapter != null && levelConfig == null)
         {
@@ -257,6 +264,9 @@ public class GameManager : MonoBehaviour
         }
 
         ApplyElevatorAdjacencyTraits();
+        var firstFloor = roomSlots.FirstOrDefault(room => !room.IsElevator && room.FloorIndex == 1);
+        if (firstFloor != null)
+            TraitTooltipPanel.Instance?.SetHotelBoundary(firstFloor.transform as RectTransform);
 
         foreach (var floor in roomSlots.Where(room => !room.IsElevator).GroupBy(room => room.FloorIndex))
         {
@@ -554,6 +564,7 @@ public class GameManager : MonoBehaviour
         while (drawsRemaining > 0 && handManager.CanAutoRefill && guestQueue.Count > 0)
         {
             LevelGuestEntry guestData = guestQueue.Dequeue();
+            gameUIController?.ShowWaitingCount(guestQueue.Count);
             GuestCard newCard = CreateGuestCardFromData(guestData);
 
             handManager.AddToHand(newCard, false);
@@ -1089,6 +1100,7 @@ public class GameManager : MonoBehaviour
         if (!CanInteract || !OwnsCard(card))
             return false;
 
+        gameUIController?.HideTooltip();
         draggingCard = card;
         RefreshSubmitButtonState();
         return true;
