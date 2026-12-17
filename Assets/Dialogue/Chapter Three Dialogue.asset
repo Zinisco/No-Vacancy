@@ -14,33 +14,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
   lines:
   - text: Morning, kiddo!
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Word's getting around about the hotel. An old friend of mine called yesterday
       asking if we had any rooms available.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: I told him he'd have to speak to the new management.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Sounds rather official, doesn't it?
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: It's funny. Your mother always remembered our regular guests better than
       I did.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Who liked the quiet rooms, who needed an extra pillow, who brought their
       little dog everywhere.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: I could barely remember their room numbers.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: But she always said it was the little things that made people want to come
       back.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: I think you're starting to understand what she meant.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: She's been asking when we can come and visit.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Not quite up to the journey yet, but hopefully soon.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Although, between you and me, I think she just wants to make sure you're
       looking after those plants.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Keep up the good work, kiddo.
+    speaker: Dad
     voiceClip: {fileID: 0}

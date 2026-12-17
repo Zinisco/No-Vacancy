@@ -17,6 +17,7 @@ internal sealed class CampaignRecords
         public bool completed;
         public int bestStars; // Zero means unknown, including migrated completions.
         public int seed;
+        public int generatorVersion; // Missing on pre-4.5A saves (version zero).
         public int acceptedAttempt;
         public string fingerprint;
         public bool replacement;
@@ -54,7 +55,7 @@ internal sealed class CampaignRecords
                 if (entry == null || string.IsNullOrWhiteSpace(entry.chapterId) || entry.level < 1 ||
                     !seen.Add((entry.chapterId, entry.level)) || entry.bestStars < 0 || entry.bestStars > 5 ||
                     (!entry.completed && entry.bestStars != 0) || entry.seed < 0 ||
-                    entry.acceptedAttempt < 0 ||
+                    entry.generatorVersion < 0 || entry.generatorVersion > 1 || entry.acceptedAttempt < 0 ||
                     (entry.seed == 0 && (!entry.completed || entry.acceptedAttempt != 0)) ||
                     (entry.acceptedAttempt > 0) != !string.IsNullOrEmpty(entry.fingerprint))
                     return false;

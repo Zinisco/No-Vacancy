@@ -15,9 +15,7 @@ MonoBehaviour:
   id: ch01_room_assignment
   speaker: Dad
   steps:
-  - text: Alright, let's get our first guest settled in. See those little icons?
-      Every guest has their own idea of a perfect room. Those will tell you what
-      they're looking for.
+  - text: See those little icons? They tell you what our guests are looking for. You can click on a guest or a room to take a closer look.
     voice: {fileID: 0}
     completion: 0
     interaction: 0
@@ -43,6 +41,9 @@ MonoBehaviour:
       neighbors: 0
       useBehaviorSource: 0
       all: 0
+    - kind: 9
+      part: 0
+      all: 1
   - text: Have a look at our available rooms. Find one that matches what our guest
       is asking for, then drag them into it.
     voice: {fileID: 0}

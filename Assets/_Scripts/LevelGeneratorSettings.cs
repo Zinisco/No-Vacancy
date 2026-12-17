@@ -4,6 +4,9 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "LevelGeneratorSettings", menuName = "No Vacancy/Level Generator Settings")]
 public class LevelGeneratorSettings : ScriptableObject
 {
+    // Runtime-only compatibility for seeds accepted before Phase 4.5A.
+    [System.NonSerialized] internal bool legacyGeneration;
+
     [Header("Output")]
     public string outputFolder = "Assets/Levels";
     public string levelNamePrefix = "GeneratedLevel";

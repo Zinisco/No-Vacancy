@@ -398,6 +398,11 @@ public class LevelProgressManager : MonoBehaviour
         if (settings == null)
             return false;
 
+        // Migration keeps the original generator for every historical seed. An unseeded
+        // legacy completion receives current rules only when its replacement is accepted.
+        var saved = records?.Find(chapter.campaignId, levelIndex + 1);
+        settings.legacyGeneration = saved is { seed: > 0, generatorVersion: 0 };
+
         LevelConfig generatedLevel;
         int attempts;
         try
@@ -424,6 +429,8 @@ public class LevelProgressManager : MonoBehaviour
                 Debug.LogError("Saved puzzle no longer matches generated content. Campaign unchanged.");
                 return false;
             }
+            if (entry.seed == 0)
+                entry.generatorVersion = 1;
             entry.seed = seed;
             entry.acceptedAttempt = attempts;
             entry.fingerprint = fingerprint;

@@ -72,8 +72,8 @@ MonoBehaviour:
     level: 3
     condition: 3
     startOnAdditionalArrival: 0
-    previewOnly: 1
-    continueInLaterChapters: 1
+    previewOnly: 0
+    continueInLaterChapters: 0
     requireOpeningTarget: 1
   - sequence: {fileID: 11400000, guid: b7899e900c25589439d4473cc876f86e, type: 2}
     trigger: 0

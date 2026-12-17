@@ -32,7 +32,10 @@ public partial class PuzzleGenerationTests
             var lines = (IList)Get(story, "lines");
             Assert.That(lines.Count, Is.EqualTo(counts[i]));
             foreach (var line in lines)
+            {
                 Assert.That((string)Get(line, "text"), Is.Not.Empty);
+                Assert.That(Get(line, "speaker"), Is.EqualTo("Dad"));
+            }
 
             foreach (object entry in (IList)Get(chapter, "interactiveTutorials"))
             {
@@ -40,7 +43,7 @@ public partial class PuzzleGenerationTests
                 Assert.That(AssetDatabase.GetAssetPath(sequence), Does.StartWith("Assets/Dialogue/"));
                 string id = (string)Get(sequence, "id");
                 Assert.That(ids.Add(id), id);
-                Assert.That(Get(entry, "previewOnly"), Is.EqualTo(id != "ch01_room_assignment"), id);
+                Assert.That(Get(entry, "previewOnly"), Is.EqualTo(id != "ch01_room_assignment" && id != "ch01_cleanliness"), id);
                 Assert.That(Get(sequence, "speaker"), Is.EqualTo("Dad"));
                 Assert.That(Get(entry, "startOnAdditionalArrival"), Is.EqualTo(id == "reception_additional_arrivals"));
                 Assert.That(Get(entry, "trigger").ToString(), Is.EqualTo("Level"));
@@ -54,7 +57,7 @@ public partial class PuzzleGenerationTests
         Assert.That(schedule, Is.EqualTo(new[]
         {
             "1-1 ch01_room_assignment Always 6",
-            "1-3 ch01_cleanliness CleanlinessRequirement 3",
+            "1-3 ch01_cleanliness CleanlinessRequirement 1",
             "1-1 reception_additional_arrivals Always 3",
             "2-1 ch02_floor_preferences FloorPreference 2",
             "2-1 ch02_elevator_preferences ElevatorGuest 3",

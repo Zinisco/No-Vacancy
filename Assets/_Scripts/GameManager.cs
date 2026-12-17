@@ -84,7 +84,11 @@ public class GameManager : MonoBehaviour
     internal RectTransform TutorialSubmit => gameUIController != null ? gameUIController.TutorialSubmit : null;
     internal int TutorialWaitingCount => guestQueue.Count;
     internal bool TutorialIdle => gameStarted && !isBusy && draggingCard == null;
-    internal void RefreshTutorialPermissions() => RefreshSubmitButtonState();
+    internal void RefreshTutorialPermissions()
+    {
+        gameUIController?.HideTooltip();
+        RefreshSubmitButtonState();
+    }
     internal bool IsDragging => draggingCard != null;
     internal void CancelActiveDrag() => draggingCard?.OnCancel(null);
 
@@ -403,6 +407,12 @@ public class GameManager : MonoBehaviour
     // Called by RoomSlot when it detects a left-click on itself.
     public void OnRoomLeftClicked(RoomSlot room) 
     {
+        if (room != null && tutorial != null && tutorial.Active && !tutorial.CanPlay &&
+            !DialogueManager.BlocksGameInput && !levelSubmitted)
+        {
+            gameUIController?.ShowRoomTooltip(room);
+            return;
+        }
         if (room == null || !CanInteract)
             return;
 
@@ -1060,6 +1070,7 @@ public class GameManager : MonoBehaviour
         }
 
         levelSubmitted = true;
+        SetResultEmotesHidden(true);
         tutorial?.RecordSubmission();
         DeselectCurrentSelection();
         RefreshSubmitButtonState();
@@ -1071,7 +1082,33 @@ public class GameManager : MonoBehaviour
         Log($"Level complete! Hotel Rating: {stars} Stars ({satisfiedGuests}/{totalGuests} guests satisfied)");
 
         LevelProgressManager.Instance?.CompleteCurrentLevel(stars);
-        gameUIController?.ShowLevelCompletePanel(stars, satisfiedGuests, totalGuests);
+        gameUIController?.ShowLevelCompletePanel(stars, satisfiedGuests, totalGuests, KeepArranging);
+    }
+
+    // Emotes use independent sorting canvases. Temporarily mask their artwork
+    // without changing the guest mood or restarting any timers.
+    private void SetResultEmotesHidden(bool hidden)
+    {
+        foreach (var room in roomSlots)
+            if (room.CurrentCard != null)
+            {
+                var emote = room.CurrentCard.GetComponentInChildren<GuestEmoteUI>(true);
+                if (emote == null)
+                    continue;
+                if (!emote.TryGetComponent(out CanvasGroup visibility))
+                    visibility = emote.gameObject.AddComponent<CanvasGroup>();
+                visibility.alpha = hidden ? 0f : 1f;
+            }
+    }
+
+    private void KeepArranging()
+    {
+        if (!levelSubmitted)
+            return;
+        gameUIController.HideLevelCompletePanel();
+        SetResultEmotesHidden(false);
+        levelSubmitted = false;
+        RefreshSubmitButtonState();
     }
 
     private int CalculateStarRating(int satisfiedGuests, int totalGuests)

@@ -15,53 +15,13 @@ MonoBehaviour:
   id: ch01_cleanliness
   speaker: Dad
   steps:
-  - text: Ah, looks like a few of our rooms could use a good dusting.
+  - text: Some guests have a few extra requirements. You'll find those just below their room preferences.
     voice: {fileID: 0}
     completion: 0
     interaction: 0
-    requireTarget: 0
-    targets:
-    - kind: 8
-      part: 1
-      trait: 9
-      behavior: 0
-      requirement: 0
-      adjacency: 0
-      floor: 0
-      neighbors: 0
-      useBehaviorSource: 0
-      all: 0
-  - text: Some guests are particularly fussy about cleanliness. Make sure you check
-      their requirements before settling them in.
-    voice: {fileID: 0}
-    completion: 0
-    interaction: 0
-    requireTarget: 0
+    requireTarget: 1
     targets:
     - kind: 3
-      part: 0
-      trait: 0
-      behavior: 0
-      requirement: 0
-      adjacency: 0
-      floor: 0
-      neighbors: 0
-      useBehaviorSource: 0
-      all: 0
-    - kind: 3
       part: 1
-      trait: 0
-      behavior: 0
       requirement: 0
-      adjacency: 0
-      floor: 0
-      neighbors: 0
-      useBehaviorSource: 0
       all: 0
-  - text: Your mother used to say you could tell how clean a hotel was by looking
-      under the bed. I wouldn't recommend trying that just yet.
-    voice: {fileID: 0}
-    completion: 0
-    interaction: 0
-    requireTarget: 0
-    targets: []

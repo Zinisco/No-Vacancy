@@ -6,7 +6,7 @@
 
 The player takes on the role of a hotel manager responsible for assigning guests to hotel rooms while satisfying as many guest preferences as possible.
 
-The goal is to create a polished, approachable, commercially viable indie puzzle game for Steam with a manageable development scope.
+No Vacancy is a cozy, relaxed and untimed hotel restoration game. Welcome guests, solve accommodation puzzles, earn stars, unlock visible hotel improvements and discover new puzzle scenarios.
 
 The game should be:
 - Relaxing but mentally engaging.
@@ -14,6 +14,12 @@ The game should be:
 - Visually readable and intuitive.
 - Procedurally generated, with structured difficulty progression.
 - Focused on satisfying logical puzzles rather than hotel management simulation.
+
+### Approved future direction
+
+Players will name their hotel. Automatic, predetermined decorative improvements unlock at cumulative best-star milestones. Stars are never spent or consumed. Essential story and gameplay progression remains independent of star thresholds. Keep the ten-chapter, 60-level plan.
+
+Introduce shared rooms and group bookings early. Existing reservations will supply fixed occupants in selected puzzles. Give levels distinct puzzle identities and introduce meaningful decisions instead of relying on more guests or icons. Exclude limited housekeeping, limited services, financial management and extensive decorating customization. These are future plans.
 
 ## 2. Core Gameplay Loop
 
@@ -25,7 +31,7 @@ The game should be:
 6. The player can rearrange guests freely before submitting.
 7. Once every guest has been assigned, the player submits their arrangement.
 8. The player receives a hotel star rating based on the percentage of satisfied guests.
-9. The player can retry the puzzle or continue to the next level.
+9. Every submission saves completion and the highest rating for the active puzzle. Only explicit Continue advances. Nonperfect results offer Keep Arranging to retain every assignment and resubmit. Retry resets the same puzzle. Repeated submissions never add duplicate stars, advance twice or consume an ending.
 
 A perfect arrangement awards five stars.
 
@@ -171,6 +177,10 @@ The general generation pipeline is:
 10. Load the puzzle into the gameplay scene.
 
 The generator uses seeds so that puzzles can be reproduced. Retrying a level should preserve the original puzzle rather than generate a different one.
+
+### Generation compatibility
+
+Campaign record generatorVersion zero (including missing version on saved seeds) preserves the historical stream and rules. Never upgrade a seeded record in place or silently replace a fingerprint mismatch. New puzzles and first-time legacy replacements use version one. Scenic View and Balcony require physical floor 2 or higher. Never combine Near Stairs with Hates Elevator Noise on a new guest. Historical placements and solver evaluation retain their original semantics.
 
 ### Solvability
 
@@ -409,7 +419,7 @@ The project also uses icon databases and display-name utility classes for differ
 
 ### Player-led discovery and visual hierarchy
 
-Teach controls and the core gameplay loop in the opening tutorial. Keep supplementary tutorials preview-only. Let players discover later mechanics through observation, experimentation and guest satisfaction feedback without unnecessary interruptions. Use concise tooltip labels that identify mechanics without explaining placement consequences.
+Teach controls and the core gameplay loop in the opening tutorial. Teach guest and room inspection by clicking during the opening tutorial. The only other automatic lesson introduces the lower requirements section on first visible cleanliness eligibility in Chapter 1. Keep all remaining supplementary tutorials preview-only. Configure each story line's optional speaker on the asset (Dad for the current phone calls). Hide blank tags and keep story Skip at bottom right. Let players discover later mechanics through observation, experimentation and guest satisfaction feedback without unnecessary interruptions. Use concise tooltip labels that identify mechanics without explaining placement consequences.
 
 - Room headers show amenities and intrinsic characteristics. Aim for about three icons where practical, with no display cap or generation constraint.
 - Show facility proximity through the physical hotel layout, including for future facilities. Keep all applicable traits in room tooltips.

@@ -94,19 +94,21 @@ public partial class PuzzleGenerationTests
         }
     }
 
-    [Test]
-    public void MultipleNearStairsGuestsGenerateDeterministicallyAndHaveACompleteSolution()
+    [TestCase(1003, true)]
+    [TestCase(1001, false)]
+    public void MultipleNearStairsGuestsGenerateDeterministicallyAndHaveACompleteSolution(int seed, bool legacy)
     {
         var progress = NewManager();
         var catalog = LoadChapterCatalog();
         Set(progress, "chapterCatalog", catalog);
         var chapter = ((IList)Get(catalog, "chapters"))[1];
         var settings = Track((ScriptableObject)DialogueCall(progress, "CreateSettingsForCurrentLevel", chapter, 1, 2));
+        Set(settings, "legacyGeneration", legacy);
         var method = GameType("RuntimeLevelGenerator").GetMethod("TryGenerate");
-        object[] args = {settings, 1003, 300, null, 0, null};
+        object[] args = {settings, seed, 300, null, 0, null};
         Assert.That(method.Invoke(null, args), Is.True);
         var first = Track((ScriptableObject)args[3]);
-        args = new object[] {settings, 1003, 300, null, 0, null};
+        args = new object[] {settings, seed, 300, null, 0, null};
         Assert.That(method.Invoke(null, args), Is.True);
         var second = Track((ScriptableObject)args[3]);
         Assert.That(JsonUtility.ToJson(second), Is.EqualTo(JsonUtility.ToJson(first)));

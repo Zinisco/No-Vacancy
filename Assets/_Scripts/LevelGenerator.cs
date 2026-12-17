@@ -109,7 +109,8 @@ public static class LevelGenerator
             if (trait is RoomTrait.NearElevator or RoomTrait.NearStairs)
                 continue;
 
-            if (trait == RoomTrait.Balcony && floorNumber < 2)
+            if (floorNumber < 2 && (trait == RoomTrait.Balcony ||
+                (!settings.legacyGeneration && trait == RoomTrait.ScenicView)))
                 continue;
 
             pool.Add(trait);
@@ -284,6 +285,10 @@ public static class LevelGenerator
                 ApplyRulesetExtras(settings, guest, guests, sourceRooms, i);
 
             guest.preferredTraits = GenerateGuestPreferencesFromRoom(settings, sourceRoom, actualRooms, guest, IsEligible);
+            // Guard the final combination independently of assignment order.
+            if (!settings.legacyGeneration && guest.preferredTraits.Contains(RoomTrait.NearStairs) &&
+                guest.requirements.Contains(GuestRequirement.HatesElevatorNoise))
+                return new List<GeneratedGuestData>();
             guests.Add(guest);
         }
 
@@ -300,6 +305,8 @@ public static class LevelGenerator
         GeneratedGuestData guest, System.Predicate<RoomTrait> isEligible)
     {
         List<RoomTrait> eligible = sourceRoom.traits.FindAll(isEligible);
+        if (!settings.legacyGeneration && guest.requirements.Contains(GuestRequirement.HatesElevatorNoise))
+            eligible.Remove(RoomTrait.NearStairs);
         int maxCount = Mathf.Min(settings.maxPreferencesPerGuest, eligible.Count);
         int count = Random.Range(settings.minPreferencesPerGuest, maxCount + 1);
         Shuffle(eligible);
@@ -374,6 +381,9 @@ public static class LevelGenerator
         {
             var compatible = ruleset.allowedRequirements.FindAll(
                 requirement => PuzzleRules.RoomMatchesRequirement(sourceRoom.traits, requirement));
+            if (!settings.legacyGeneration && sourceRoom.traits.Contains(RoomTrait.NearStairs) &&
+                sourceRoom.traits.Count(t => t != RoomTrait.Dirty && t != RoomTrait.NearStairs) < settings.minPreferencesPerGuest)
+                compatible.RemoveAll(r => r == GuestRequirement.HatesElevatorNoise);
             if (compatible.Count > 0)
                 guest.requirements.Add(compatible[Random.Range(0, compatible.Count)]);
         }

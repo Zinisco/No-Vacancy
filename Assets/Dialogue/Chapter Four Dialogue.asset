@@ -14,38 +14,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
   lines:
   - text: Three floors. All open again.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Never thought I'd see the day.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: I showed your mother some pictures this morning.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: She spent ages looking through them. Pointing out little things I'd completely
       forgotten about.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: That wallpaper in the upstairs hallway, for instance.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Did you know it took us three weekends to put that up?
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Mostly because neither of us knew what we were doing.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Your mother and I used to sit behind that reception desk after everyone
       had gone to bed.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: We'd talk about all the things we wanted to do with the hotel someday.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: A swimming pool. Somewhere nice for our guests to have breakfast.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Maybe a coffee machine that didn't sound like a lawnmower.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Somehow, there was always something else that needed fixing first.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: But look at you. You've got the whole place running again.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Perhaps it's time we started thinking about some of those old dreams.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Or maybe you've got a few ideas of your own.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Whatever you decide, your mother and I are behind you.
+    speaker: Dad
     voiceClip: {fileID: 0}
   - text: Love you, kiddo.
+    speaker: Dad
     voiceClip: {fileID: 0}

@@ -37,6 +37,29 @@ public class DialogueManager : MonoBehaviour
     private int lastAdvanceFrame = -1;
     private Canvas overlayCanvas;
     private RectTransform skipRect;
+    private TMP_Text speaker;
+
+    private void ShowSpeaker(string name)
+    {
+        if (bodyText == null || string.IsNullOrWhiteSpace(name))
+        {
+            if (speaker != null)
+                speaker.gameObject.SetActive(false);
+            return;
+        }
+        if (speaker == null)
+        {
+            speaker = DirectoryUI.Label(bodyText.transform, "Story speaker", "", 0, 10,
+                bodyText.rectTransform.rect.width, 44, 32, new Color32(255, 220, 151, 255), true, true);
+            speaker.font = bodyText.font;
+            var rect = speaker.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            // Account for the negative text margins in the authored phone panel.
+            rect.anchoredPosition = new Vector2(bodyText.margin.x, 54f - bodyText.margin.y);
+        }
+        speaker.text = name;
+        speaker.gameObject.SetActive(true);
+    }
     private AudioSource ambienceSource;
     private AudioSource titleAudioSource;
     private IntroTextSequenceUI titleCard;
@@ -170,11 +193,13 @@ public class DialogueManager : MonoBehaviour
                 }
             }
 
+            ShowSpeaker(line.speaker);
             state = PlaybackState.Typing;
             lineRoutine = StartCoroutine(TypeLine(line));
             return;
         }
 
+        ShowSpeaker(null);
         state = PlaybackState.Closing;
         StartCoroutine(Close());
     }
@@ -292,6 +317,7 @@ public class DialogueManager : MonoBehaviour
 
     private void HidePresentation()
     {
+        ShowSpeaker(null);
         if (overlayCanvas != null)
             overlayCanvas.gameObject.SetActive(false);
         if (storyCanvasGroup != null)
@@ -338,9 +364,9 @@ public class DialogueManager : MonoBehaviour
         var control = new GameObject("Skip dialogue", typeof(RectTransform), typeof(Image), typeof(Button));
         control.transform.SetParent(shield.transform, false);
         skipRect = (RectTransform)control.transform;
-        skipRect.anchorMin = skipRect.anchorMax = Vector2.one;
-        skipRect.pivot = Vector2.one;
-        skipRect.anchoredPosition = new Vector2(-32f, -24f);
+        skipRect.anchorMin = skipRect.anchorMax = new Vector2(1, 0);
+        skipRect.pivot = new Vector2(1, 0);
+        skipRect.anchoredPosition = new Vector2(-40f, 100f);
         skipRect.sizeDelta = new Vector2(112f, 46f);
         var button = control.GetComponent<Button>();
         button.targetGraphic = control.GetComponent<Image>();

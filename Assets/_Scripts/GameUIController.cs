@@ -72,10 +72,42 @@ public class GameUIController : MonoBehaviour
             submitButton.interactable = canSubmit;
     }
 
-    public void ShowLevelCompletePanel(int starsEarned, int satisfiedGuests, int totalGuests)
+    private RectTransform resultsShield;
+    private Button keepArranging;
+    private Coroutine starAnimation;
+
+    private void PrepareResults(UnityEngine.Events.UnityAction resume)
     {
+        var panel = levelCompletePanel.transform;
+        resultsShield = DirectoryUI.Box(panel.parent, "Results shield", 0, 0, 0, 0,
+            new Color(0, 0, 0, .18f), true);
+        resultsShield.anchorMin = Vector2.zero;
+        resultsShield.anchorMax = Vector2.one;
+        resultsShield.SetSiblingIndex(panel.GetSiblingIndex());
+
+        keepArranging = DirectoryUI.Action(panel, "KeepArranging", "Keep Arranging", 0, -193, 512, 68,
+            DirectoryUI.Paper, DirectoryUI.Ink, resume);
+    }
+
+    public void ShowLevelCompletePanel(int starsEarned, int satisfiedGuests, int totalGuests,
+        UnityEngine.Events.UnityAction resume)
+    {
+        HideTooltip();
         if (levelCompletePanel != null)
+        {
+            if (resultsShield == null)
+                PrepareResults(resume);
+            resultsShield.gameObject.SetActive(true);
             levelCompletePanel.SetActive(true);
+            keepArranging.gameObject.SetActive(starsEarned < 5);
+            foreach (var button in levelCompletePanel.GetComponentsInChildren<Button>(true))
+            {
+                if (button == keepArranging)
+                    continue;
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, starsEarned < 5 ? -296 : -264);
+            }
+        }
 
         if (ratingText != null)
             ratingText.text = $"Satisfied Guests: {satisfiedGuests} / {totalGuests}";
@@ -107,11 +139,18 @@ public class GameUIController : MonoBehaviour
             }
         }
 
-        StartCoroutine(AnimateStarsRoutine(starsEarned));
+        starAnimation = StartCoroutine(AnimateStarsRoutine(starsEarned));
     }
 
     public void HideLevelCompletePanel()
     {
+        if (starAnimation != null)
+        {
+            StopCoroutine(starAnimation);
+            starAnimation = null;
+        }
+        if (resultsShield != null)
+            resultsShield.gameObject.SetActive(false);
         if (levelCompletePanel != null)
             levelCompletePanel.SetActive(false);
 
